@@ -11,7 +11,7 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 @router.get("", response_model=List[schemas.ProductResponse])
 def read_products(
-    search: Optional[str] = Query(None, description="Search by product name, HSN, or color"),
+    search: Optional[str] = Query(None, description="Search by product name, HSN / SAC, or color"),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(security.get_current_user)
 ):

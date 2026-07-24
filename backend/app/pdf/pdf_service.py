@@ -34,6 +34,15 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.fonts import addMapping
+import os
+
+font_dir = os.path.join(os.path.dirname(__file__), "..", "assets", "fonts")
+pdfmetrics.registerFont(TTFont('Roboto', os.path.join(font_dir, 'Roboto-Regular.ttf')))
+pdfmetrics.registerFont(TTFont('Roboto-Bold', os.path.join(font_dir, 'Roboto-Bold.ttf')))
+addMapping('Roboto', 1, 0, 'Roboto-Bold')
 
 from app.models import models
 
@@ -87,7 +96,7 @@ def format_amount(value) -> str:
 
 def money(value) -> str:
     """Currency-labelled, comma-grouped amount safe for ReportLab base fonts."""
-    return f"Rs. {format_amount(value)}"
+    return f"₹{format_amount(value)}"
 
 
 def qty(value, decimals: int = 2) -> str:
@@ -181,7 +190,7 @@ class _NumberedCanvas(pdf_canvas.Canvas):
     def _draw_page_number(self, total_pages: int):
         if total_pages <= 1:
             return  # keep single-page invoices free of clutter
-        self.setFont("Helvetica", 7.5)
+        self.setFont("Roboto", 7.5)
         self.setFillColor(SLATE)
         page_width = self._pagesize[0]
         self.drawRightString(
@@ -195,14 +204,17 @@ def _build_shared_styles() -> dict[str, ParagraphStyle]:
     base = getSampleStyleSheet()
     styles = {
         "tiny": ParagraphStyle(
-            "Tiny", parent=base["Normal"], fontName="Helvetica", fontSize=6.6, leading=8.4
+            "Tiny", parent=base["Normal"], fontName="Roboto", fontSize=6.6, leading=8.4
         ),
     }
     styles["small"] = ParagraphStyle(
         "Small", parent=styles["tiny"], fontSize=7.5, leading=9.5
     )
     styles["bold_small"] = ParagraphStyle(
-        "BoldSmall", parent=styles["small"], fontName="Helvetica-Bold"
+        "BoldSmall", parent=styles["small"], fontName="Roboto-Bold"
+    )
+    styles["bold_centre"] = ParagraphStyle(
+        "BoldCentre", parent=styles["bold_small"], alignment=1
     )
     styles["centre"] = ParagraphStyle(
         "Centre", parent=styles["small"], alignment=1
@@ -211,26 +223,26 @@ def _build_shared_styles() -> dict[str, ParagraphStyle]:
         "Right", parent=styles["small"], alignment=2
     )
     styles["body"] = ParagraphStyle(
-        "Body", parent=base["Normal"], fontName="Helvetica", fontSize=9,
+        "Body", parent=base["Normal"], fontName="Roboto", fontSize=9,
         leading=12, textColor=SLATE,
     )
     styles["body_bold"] = ParagraphStyle(
-        "BodyBold", parent=styles["body"], fontName="Helvetica-Bold", textColor=colors.black,
+        "BodyBold", parent=styles["body"], fontName="Roboto-Bold", textColor=colors.black,
     )
     styles["subtitle"] = ParagraphStyle(
-        "Subtitle", parent=base["Normal"], fontName="Helvetica-Bold",
+        "Subtitle", parent=base["Normal"], fontName="Roboto-Bold",
         fontSize=12, leading=16, textColor=NAVY,
     )
     styles["title"] = ParagraphStyle(
-        "Title", parent=base["Normal"], fontName="Helvetica-Bold",
+        "Title", parent=base["Normal"], fontName="Roboto-Bold",
         fontSize=20, leading=24, textColor=NAVY,
     )
     styles["table_header"] = ParagraphStyle(
-        "TableHeader", parent=base["Normal"], fontName="Helvetica-Bold",
+        "TableHeader", parent=base["Normal"], fontName="Roboto-Bold",
         fontSize=8, leading=10, textColor=WHITE, alignment=1,
     )
     styles["cell"] = ParagraphStyle(
-        "Cell", parent=base["Normal"], fontName="Helvetica", fontSize=8.5, leading=11,
+        "Cell", parent=base["Normal"], fontName="Roboto", fontSize=8.5, leading=11,
     )
     styles["cell_centre"] = ParagraphStyle(
         "CellCentre", parent=styles["cell"], alignment=1
@@ -313,11 +325,12 @@ def generate_job_work_invoice_pdf(invoice: models.Invoice, company: models.Compa
     # through the "Bill To" panel on the left.
     job_details = Table([
         [Paragraph(f"<b>Party DC No:</b> {text_or_dash(invoice.challan_number)}", s["small"])],
-        [Paragraph(f"<b>Job Ref:</b> {text_or_dash(invoice.job_work_reference)}", s["small"])],
+        [Paragraph(f"<b>Job Work Ref. No.:</b> {text_or_dash(invoice.job_work_reference)}", s["small"])],
+        [Paragraph(f"<b>Vehicle No:</b> {text_or_dash(invoice.transport)}", s["small"])],
         [Paragraph(f"<b>Work:</b> {text_or_dash(invoice.job_work_description)}", s["small"])],
     ], colWidths=[182])
     job_details.setStyle(TableStyle([
-        ("LINEBELOW", (0, 0), (0, 1), 0.5, job_line),
+        ("LINEBELOW", (0, 0), (0, 2), 0.5, job_line),
         ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4),
         ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
@@ -335,8 +348,8 @@ def generate_job_work_invoice_pdf(invoice: models.Invoice, company: models.Compa
     ]))
 
     # --- Items table ---------------------------------------------------------
-    headings = ["S.No", "DC No.", "DC Date", "Fabric", "HSN", "Dia", "Rolls", "Weight", "Rate", "Amount"]
-    rows = [[Paragraph(f"<b>{h}</b>", s["centre"]) for h in headings]]
+    headings = ["S.No", "DC No.", "DC Date", "Fabric Description", "HSN/SAC", "Yarn Count", "Gauge", "Dia", "Rolls", "Weight (Kg)", "Rate (₹/Kg)", "Amount"]
+    rows = [[Paragraph(f"{h}", s["bold_centre"]) for h in headings]]
 
     items = list(invoice.items) if invoice.items else []
     for number, item in enumerate(items, 1):
@@ -347,22 +360,24 @@ def generate_job_work_invoice_pdf(invoice: models.Invoice, company: models.Compa
             Paragraph(item.dc_date.strftime("%d/%m/%y") if item.dc_date else "-", s["centre"]),
             Paragraph(product.product_name, s["tiny"]),
             Paragraph(text_or_dash(product.hsn), s["centre"]),
-            Paragraph(text_or_dash(item.dia), s["centre"]),
+            Paragraph(text_or_dash(getattr(item, "yarn_count", None) or product.yarn_count), s["centre"]),
+            Paragraph(f"<b>{text_or_dash(getattr(item, 'gauge', None) or product.gauge)}</b>", s["centre"]),
+            Paragraph(f"{item.dia}\"" if item.dia else "-", s["centre"]),
             Paragraph(f"{item.rolls:g}" if item.rolls is not None else "-", s["right"]),
-            Paragraph(qty(item.quantity, 3), s["right"]),
+            Paragraph(format_amount(item.quantity), s["right"]),
             Paragraph(format_amount(item.rate), s["right"]),
-            Paragraph(format_amount(item.amount), s["right"]),
+            Paragraph(f"₹{format_amount(item.amount)}", s["right"]),
         ])
     if not items:
         rows.append([Paragraph("No items added to this invoice.", s["centre"])])
 
     rows.append(
-        [Paragraph("", s["tiny"])] * 7
+        [Paragraph("", s["tiny"])] * 9
         + [Paragraph("<b>TOTAL :</b>", s["right"]), Paragraph("", s["right"]),
            Paragraph(f"<b>{money(invoice.subtotal)}</b>", s["right"])]
     )
 
-    item_table = Table(rows, colWidths=[23, 42, 52, 105, 48, 38, 38, 52, 50, 89], repeatRows=1)
+    item_table = Table(rows, colWidths=[20, 35, 45, 80, 45, 42, 35, 25, 30, 55, 55, 70], repeatRows=1)
     zebra = [("BACKGROUND", (0, r), (-1, r), ZEBRA_ROW) for r in range(1, len(rows) - 1) if r % 2 == 0]
     item_table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), job_fill), ("TEXTCOLOR", (0, 0), (-1, 0), job_text),
@@ -394,8 +409,45 @@ def generate_job_work_invoice_pdf(invoice: models.Invoice, company: models.Compa
         ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
     ]))
 
+    bank_name = company.bank_name if company else "-"
+    ac_no = company.account_number if company else "-"
+    ifsc = company.ifsc if company else "-"
+    branch = company.branch if hasattr(company, "branch") and company.branch else "-"
+
+    bank_rows = [
+        [Paragraph("<b>Bank Transfer Information</b>", s["bold_small"]), ""],
+        [Paragraph("Bank Name", s["bold_small"]), Paragraph(text_or_dash(bank_name), s["small"])],
+        [Paragraph("A/c Number", s["bold_small"]), Paragraph(text_or_dash(ac_no), s["small"])],
+        [Paragraph("Branch & IFSC", s["bold_small"]), Paragraph(f"{text_or_dash(branch)} / {text_or_dash(ifsc)}", s["small"])],
+    ]
+    bank_table = Table(bank_rows, colWidths=[90, 207])
+    bank_table.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.4, job_line),
+        ("SPAN", (0, 0), (1, 0)),
+        ("BACKGROUND", (0, 0), (-1, 0), job_fill),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+
+    taxes_and_bank = Table([[bank_table, taxes]], colWidths=[307, 230])
+    taxes_and_bank.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+    ]))
+
+    default_declaration = "<b>Declaration:</b> We certify that the above knitting job work has been completed as per the customer's instructions and the particulars are true and correct."
+    declaration_text = company.declaration.strip() if company and getattr(company, "declaration", None) else default_declaration
+    # Allow the user to disable declaration by putting a space or we just wrap it in <b> if it doesn't have it
+    if declaration_text and not declaration_text.startswith("<b>"):
+        declaration_text = f"<b>Declaration:</b> {declaration_text}"
+
     footer = Table([[
-        Paragraph(f"<b>Rupees:</b> {text_or_dash(invoice.amount_words)}", s["small"]),
+        [
+            Paragraph(f"<b>Rupees:</b> {text_or_dash(invoice.amount_words)}", s["small"]),
+            Spacer(1, 15),
+            Paragraph(declaration_text, s["tiny"])
+        ],
         Paragraph(
             f"For <b>{company_name}</b><br/><br/><br/>Authorized Signatory",
             ParagraphStyle("Signature", parent=s["small"], alignment=1),
@@ -411,7 +463,7 @@ def generate_job_work_invoice_pdf(invoice: models.Invoice, company: models.Compa
 
     story = [
         header, Spacer(1, 4), details, Spacer(1, 4), item_table, Spacer(1, 4),
-        taxes, Spacer(1, 4),
+        taxes_and_bank, Spacer(1, 4),
         KeepTogether([footer, Spacer(1, 3), Paragraph("", s["tiny"])]),
     ]
     doc.build(story, canvasmaker=_NumberedCanvas)
@@ -524,7 +576,7 @@ def generate_invoice_pdf(invoice: models.Invoice, company: models.CompanyDetails
     story.append(Spacer(1, 15))
 
     # --- 3. Items table ------------------------------------------------------
-    headings = ["S.No", "Product", "HSN", "Color", "Qty", "Unit", "Rate", "GST %", "Amount"]
+    headings = ["S.No", "Product", "HSN / SAC", "Color", "Qty", "Unit", "Rate", "GST %", "Amount"]
     items_data = [[Paragraph(h, s["table_header"]) for h in headings]]
 
     items = list(invoice.items) if invoice.items else []
@@ -563,11 +615,13 @@ def generate_invoice_pdf(invoice: models.Invoice, company: models.CompanyDetails
     bank_name = company.bank_name if company else "-"
     ac_no = company.account_number if company else "-"
     ifsc = company.ifsc if company else "-"
+    branch = company.branch if hasattr(company, "branch") and company.branch else "-"
 
     bank_details = [
         Paragraph("<b>Bank Transfer Information</b>", s["subtitle"]),
         Spacer(1, 4),
         Paragraph(f"<b>Bank Name:</b> {text_or_dash(bank_name)}", s["body"]),
+        Paragraph(f"<b>Branch:</b> {text_or_dash(branch)}", s["body"]),
         Paragraph(f"<b>A/c Number:</b> {text_or_dash(ac_no)}", s["body"]),
         Paragraph(f"<b>IFSC Code:</b> {text_or_dash(ifsc)}", s["body"]),
         Spacer(1, 8),

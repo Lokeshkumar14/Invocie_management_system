@@ -48,6 +48,8 @@ def add_missing_invoice_columns():
         "dc_date": "DATE",
         "dia": "VARCHAR",
         "rolls": "FLOAT",
+        "gauge": "VARCHAR",
+        "yarn_count": "VARCHAR",
     }
     inspector = inspect(engine)
     existing_item_columns = {column["name"] for column in inspector.get_columns("invoice_items")}
@@ -56,12 +58,25 @@ def add_missing_invoice_columns():
             if name not in existing_item_columns:
                 connection.execute(text(f"ALTER TABLE invoice_items ADD COLUMN {name} {sql_type}"))
 
-    # --- company_details table: add `state` column if missing ----------------
+    # --- company_details table: add `state` and `branch` columns if missing ----------------
     if "company_details" in inspector.get_table_names():
         existing_company_cols = {col["name"] for col in inspector.get_columns("company_details")}
-        if "state" not in existing_company_cols:
-            with engine.begin() as connection:
+        with engine.begin() as connection:
+            if "state" not in existing_company_cols:
                 connection.execute(text("ALTER TABLE company_details ADD COLUMN state VARCHAR"))
+            if "branch" not in existing_company_cols:
+                connection.execute(text("ALTER TABLE company_details ADD COLUMN branch VARCHAR"))
+            if "declaration" not in existing_company_cols:
+                connection.execute(text("ALTER TABLE company_details ADD COLUMN declaration TEXT"))
+
+    # --- products table: add `gauge` and `yarn_count` if missing ----------------
+    if "products" in inspector.get_table_names():
+        existing_product_cols = {col["name"] for col in inspector.get_columns("products")}
+        with engine.begin() as connection:
+            if "gauge" not in existing_product_cols:
+                connection.execute(text("ALTER TABLE products ADD COLUMN gauge VARCHAR"))
+            if "yarn_count" not in existing_product_cols:
+                connection.execute(text("ALTER TABLE products ADD COLUMN yarn_count VARCHAR"))
 
 def get_db():
     db = SessionLocal()

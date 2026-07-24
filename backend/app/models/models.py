@@ -41,6 +41,8 @@ class Product(Base):
     description = Column(Text)
     unit = Column(String)  # e.g., "Meters", "Pcs"
     color = Column(String)
+    gauge = Column(String)
+    yarn_count = Column(String)
     gst_percentage = Column(Float, default=0.0) # e.g., 5.0, 12.0, 18.0
     price = Column(Float, default=0.0)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
@@ -57,6 +59,8 @@ class CompanyDetails(Base):
     bank_name = Column(String)
     account_number = Column(String)
     ifsc = Column(String)
+    branch = Column(String)
+    declaration = Column(Text)
     logo = Column(String) # Base64 data URI or path
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
@@ -107,6 +111,8 @@ class InvoiceItem(Base):
     dc_date = Column(Date)
     dia = Column(String)
     rolls = Column(Float)
+    gauge = Column(String)
+    yarn_count = Column(String)
     gst = Column(Float, default=0.0)      # GST amount for this item
     amount = Column(Float, nullable=False)   # Total amount for this item (excluding tax or including? usually subtotal, let's store quantity * rate)
 

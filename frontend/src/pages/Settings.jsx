@@ -267,6 +267,28 @@ const Settings = () => {
                   </Grid>
                   <Grid item xs={12}>
                     <TextField
+                      label="Bank Branch"
+                      fullWidth
+                      required
+                      InputProps={{ readOnly: !editing }}
+                      {...register('branch', { required: 'Branch is required' })}
+                      error={!!errors.branch}
+                      helperText={errors.branch?.message}
+                    />
+                  </Grid>
+                  <Grid item xs={12}>
+                    <TextField
+                      label="Invoice Declaration Text"
+                      fullWidth
+                      multiline
+                      rows={3}
+                      placeholder="e.g. We certify that the above knitting job work has been completed as per the customer's instructions..."
+                      InputProps={{ readOnly: !editing }}
+                      {...register('declaration')}
+                    />
+                  </Grid>
+                  <Grid item xs={12}>
+                    <TextField
                       label="Company Logo Base64 Data URI"
                       fullWidth
                       placeholder="data:image/png;base64,..."

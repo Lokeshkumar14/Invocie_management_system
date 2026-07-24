@@ -88,6 +88,8 @@ class ProductBase(BaseModel):
     description: Optional[str] = None
     unit: Optional[str] = None
     color: Optional[str] = None
+    gauge: Optional[str] = None
+    yarn_count: Optional[str] = None
     gst_percentage: float = 0.0
     price: float = 0.0
 
@@ -100,6 +102,8 @@ class ProductUpdate(BaseModel):
     description: Optional[str] = None
     unit: Optional[str] = None
     color: Optional[str] = None
+    gauge: Optional[str] = None
+    yarn_count: Optional[str] = None
     gst_percentage: Optional[float] = None
     price: Optional[float] = None
 
@@ -120,6 +124,8 @@ class CompanyDetailsBase(BaseModel):
     bank_name: Optional[str] = None
     account_number: Optional[str] = None
     ifsc: Optional[str] = None
+    branch: Optional[str] = None
+    declaration: Optional[str] = None
     logo: Optional[str] = None  # Base64 string or image URL
 
 class CompanyDetailsCreate(CompanyDetailsBase):
@@ -141,6 +147,8 @@ class InvoiceItemBase(BaseModel):
     dc_date: Optional[date] = None
     dia: Optional[str] = None
     rolls: Optional[float] = None
+    gauge: Optional[str] = None
+    yarn_count: Optional[str] = None
 
 class InvoiceItemCreate(InvoiceItemBase):
     pass
@@ -155,6 +163,8 @@ class InvoiceItemResponse(BaseModel):
     dc_date: Optional[date] = None
     dia: Optional[str] = None
     rolls: Optional[float] = None
+    gauge: Optional[str] = None
+    yarn_count: Optional[str] = None
     gst: float
     amount: float
     product: Optional[ProductResponse] = None

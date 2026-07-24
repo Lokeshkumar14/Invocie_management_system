@@ -51,7 +51,7 @@ const InvoiceCreate = () => {
   
   // Invoiced line items
   const [items, setItems] = useState([
-    { product_id: '', quantity: 1, rate: 0, hsn: '', color: '', gst_percentage: 0, amount: 0, gst_amount: 0, dc_number: '', dc_date: '', dia: '', rolls: '' }
+    { product_id: '', quantity: 1, rate: 0, hsn: '', color: '', gauge: '', yarn_count: '', gst_percentage: 0, amount: 0, gst_amount: 0, dc_number: '', dc_date: '', dia: '', rolls: '' }
   ]);
 
   // Loading & alerts
@@ -97,7 +97,7 @@ const InvoiceCreate = () => {
   const handleAddRow = () => {
     setItems([
       ...items,
-      { product_id: '', quantity: 1, rate: 0, hsn: '', color: '', gst_percentage: 0, amount: 0, gst_amount: 0, dc_number: '', dc_date: '', dia: '', rolls: '' }
+      { product_id: '', quantity: 1, rate: 0, hsn: '', color: '', gauge: '', yarn_count: '', gst_percentage: 0, amount: 0, gst_amount: 0, dc_number: '', dc_date: '', dia: '', rolls: '' }
     ]);
   };
 
@@ -117,6 +117,8 @@ const InvoiceCreate = () => {
         item.product_id = value;
         item.hsn = prod.hsn || '';
         item.color = prod.color || '';
+        item.gauge = prod.gauge || '';
+        item.yarn_count = prod.yarn_count || '';
         item.gst_percentage = prod.gst_percentage || 0;
         item.rate = prod.price || 0;
       }
@@ -209,7 +211,9 @@ const InvoiceCreate = () => {
           dc_number: isJobWork ? item.dc_number || null : null,
           dc_date: isJobWork ? item.dc_date || null : null,
           dia: isJobWork ? item.dia || null : null,
-          rolls: isJobWork && item.rolls !== '' ? parseFloat(item.rolls) : null
+          rolls: isJobWork && item.rolls !== '' ? parseFloat(item.rolls) : null,
+          gauge: item.gauge || null,
+          yarn_count: item.yarn_count || null
         }))
       };
 
@@ -320,9 +324,9 @@ const InvoiceCreate = () => {
                 </Grid>
                 <Grid item xs={12} sm={6}>
                   <TextField
-                    label="Transport Details"
+                    label="Vehicle No / Transport"
                     fullWidth
-                    placeholder="e.g. VRL Logistics, Self"
+                    placeholder="e.g. TN-39-AA-1234, VRL Logistics"
                     value={transport}
                     onChange={(e) => setTransport(e.target.value)}
                   />
@@ -383,7 +387,9 @@ const InvoiceCreate = () => {
                       {isJobWork && <TableCell sx={{ fontWeight: 600 }}>DC No.</TableCell>}
                       {isJobWork && <TableCell sx={{ fontWeight: 600 }}>DC Date</TableCell>}
                       <TableCell sx={{ minWidth: 160, fontWeight: 600 }}>{isJobWork ? 'Fabric / Work' : 'Product Name'}</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>HSN</TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>HSN / SAC</TableCell>
+                      {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Yarn Count</TableCell>}
+                      {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Gauge</TableCell>}
                       {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Dia</TableCell>}
                       {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Rolls</TableCell>}
                       <TableCell sx={{ fontWeight: 600 }}>{isJobWork ? 'Weight' : 'Qty'}</TableCell>
@@ -416,6 +422,8 @@ const InvoiceCreate = () => {
                         <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
                           {item.hsn || '-'}
                         </TableCell>
+                        {isJobWork && <TableCell><TextField size="small" value={item.yarn_count} onChange={(e) => handleItemChange(idx, 'yarn_count', e.target.value)} sx={{ width: 75 }} /></TableCell>}
+                        {isJobWork && <TableCell><TextField size="small" value={item.gauge} onChange={(e) => handleItemChange(idx, 'gauge', e.target.value)} sx={{ width: 65 }} /></TableCell>}
                         {isJobWork && <TableCell><TextField size="small" value={item.dia} onChange={(e) => handleItemChange(idx, 'dia', e.target.value)} sx={{ width: 65 }} /></TableCell>}
                         {isJobWork && <TableCell><TextField type="number" size="small" inputProps={{ min: '0', step: 'any' }} value={item.rolls} onChange={(e) => handleItemChange(idx, 'rolls', e.target.value)} sx={{ width: 65 }} /></TableCell>}
                         <TableCell>

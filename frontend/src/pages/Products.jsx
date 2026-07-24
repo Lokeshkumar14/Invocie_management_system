@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import {
   Box,
   Typography,
@@ -24,7 +24,8 @@ import {
   Snackbar,
   Alert,
   CircularProgress,
-  MenuItem
+  MenuItem,
+  Autocomplete
 } from '@mui/material';
 import {
   Add,
@@ -36,6 +37,9 @@ import api from '../services/api';
 
 const units = ['Meters', 'Pcs', 'Kgs', 'Rolls', 'Yards', 'Boxes'];
 const gstRates = [0, 5, 12, 18, 28];
+const commonGauges = ['', '20G', '24G', '28G', '30G'];
+const commonYarnCounts = ['', '20s', '24s', '30s', '40s'];
+const productTypes = ['Single Jersey', 'Loop Knit', 'S.T. Pique'];
 
 const Products = () => {
   const [products, setProducts] = useState([]);
@@ -47,7 +51,7 @@ const Products = () => {
   // Toast notifications
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
 
-  const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm();
+  const { register, handleSubmit, reset, setValue, control, formState: { errors } } = useForm();
 
   const fetchProducts = async (searchVal = '') => {
     setLoading(true);
@@ -74,10 +78,12 @@ const Products = () => {
     setSelectedProduct(product);
     reset({
       product_name: '',
-      hsn: '',
+      hsn: '998821',
       description: '',
       unit: 'Meters',
       color: '',
+      gauge: '',
+      yarn_count: '',
       gst_percentage: 5,
       price: 0
     });
@@ -142,7 +148,7 @@ const Products = () => {
             Product Catalog
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Manage materials and job-work services with their unit, price, HSN, and GST configuration.
+            Manage materials and job-work services with their unit, price, HSN / SAC, and GST configuration.
           </Typography>
         </Box>
         <Button
@@ -159,7 +165,7 @@ const Products = () => {
       <Card sx={{ mb: 4 }}>
         <CardContent sx={{ py: 2 }}>
           <TextField
-            placeholder="Search by Product Name, HSN Code or Color..."
+            placeholder="Search by Product Name, HSN / SAC Code or Color..."
             fullWidth
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -185,8 +191,10 @@ const Products = () => {
             <TableHead sx={{ bgcolor: '#f8fafc' }}>
               <TableRow>
                 <TableCell sx={{ fontWeight: 600 }}>Product Name</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>HSN Code</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>HSN / SAC Code</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>Color</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>Yarn Count</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>Gauge</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>Unit</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 600 }}>Base Price (INR)</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 600 }}>GST Rate</TableCell>
@@ -206,6 +214,8 @@ const Products = () => {
                     <TableCell sx={{ fontWeight: 600 }}>{prod.product_name}</TableCell>
                     <TableCell sx={{ fontFamily: 'monospace' }}>{prod.hsn || '-'}</TableCell>
                     <TableCell>{prod.color || '-'}</TableCell>
+                    <TableCell>{prod.yarn_count || '-'}</TableCell>
+                    <TableCell>{prod.gauge || '-'}</TableCell>
                     <TableCell>{prod.unit || 'Meters'}</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 500 }}>
                       ₹{prod.price.toFixed(2)}
@@ -249,18 +259,38 @@ const Products = () => {
           <form id="product-form" onSubmit={handleSubmit(onSubmit)}>
             <Grid container spacing={2}>
               <Grid item xs={12}>
-                <TextField
-                  label="Product / Service Name"
-                  fullWidth
-                  required
-                  {...register('product_name', { required: 'Product name is required' })}
-                  error={!!errors.product_name}
-                  helperText={errors.product_name?.message}
+                <Controller
+                  name="product_name"
+                  control={control}
+                  rules={{ required: 'Product name is required' }}
+                  render={({ field: { onChange, value }, fieldState: { error } }) => (
+                    <Autocomplete
+                      freeSolo
+                      options={productTypes}
+                      value={value || ''}
+                      onChange={(event, newValue) => {
+                        onChange(newValue);
+                      }}
+                      onInputChange={(event, newInputValue) => {
+                        onChange(newInputValue);
+                      }}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          label="Product / Service Name"
+                          fullWidth
+                          required
+                          error={!!error}
+                          helperText={error?.message}
+                        />
+                      )}
+                    />
+                  )}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
                 <TextField
-                  label="HSN Code"
+                  label="HSN / SAC Code"
                   fullWidth
                   {...register('hsn')}
                 />
@@ -272,6 +302,36 @@ const Products = () => {
                   placeholder="e.g. Royal Blue, Crimson"
                   {...register('color')}
                 />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  select
+                  label="Yarn Count"
+                  fullWidth
+                  defaultValue=""
+                  {...register('yarn_count')}
+                >
+                  {commonYarnCounts.map((val) => (
+                    <MenuItem key={val} value={val}>
+                      {val || 'None'}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  select
+                  label="Gauge"
+                  fullWidth
+                  defaultValue=""
+                  {...register('gauge')}
+                >
+                  {commonGauges.map((val) => (
+                    <MenuItem key={val} value={val}>
+                      {val || 'None'}
+                    </MenuItem>
+                  ))}
+                </TextField>
               </Grid>
               <Grid item xs={12} sm={6}>
                 <TextField

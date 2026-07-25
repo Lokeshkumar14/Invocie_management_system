@@ -84,6 +84,7 @@ const Products = () => {
       color: '',
       gauge: '',
       yarn_count: '',
+      loop_length: '',
       gst_percentage: 5,
       price: 0
     });
@@ -332,6 +333,14 @@ const Products = () => {
                     </MenuItem>
                   ))}
                 </TextField>
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  label="Loop Length (LL)"
+                  fullWidth
+                  placeholder="e.g. 2.75"
+                  {...register('loop_length')}
+                />
               </Grid>
               <Grid item xs={12} sm={6}>
                 <TextField

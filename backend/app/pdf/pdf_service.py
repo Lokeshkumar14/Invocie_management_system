@@ -348,21 +348,23 @@ def generate_job_work_invoice_pdf(invoice: models.Invoice, company: models.Compa
     ]))
 
     # --- Items table ---------------------------------------------------------
-    headings = ["S.No", "DC No.", "DC Date", "Fabric Description", "HSN/SAC", "Yarn Count", "Gauge", "Dia", "Rolls", "Weight (Kg)", "Rate (₹/Kg)", "Amount"]
+    headings = ["S.No", "DC No.", "DC Date", "Fabric Description", "HSN/SAC", "Count", "Dia", "GG", "LL", "Rolls", "Weight (Kg)", "Rate (₹/Kg)", "Amount"]
     rows = [[Paragraph(f"{h}", s["bold_centre"]) for h in headings]]
 
     items = list(invoice.items) if invoice.items else []
     for number, item in enumerate(items, 1):
         product = item.product
+        prod_desc = f"{product.product_name} ({product.color})" if product.color else product.product_name
         rows.append([
             Paragraph(str(number), s["centre"]),
             Paragraph(text_or_dash(item.dc_number), s["centre"]),
             Paragraph(item.dc_date.strftime("%d/%m/%y") if item.dc_date else "-", s["centre"]),
-            Paragraph(product.product_name, s["tiny"]),
+            Paragraph(prod_desc, s["tiny"]),
             Paragraph(text_or_dash(product.hsn), s["centre"]),
             Paragraph(text_or_dash(getattr(item, "yarn_count", None) or product.yarn_count), s["centre"]),
-            Paragraph(f"<b>{text_or_dash(getattr(item, 'gauge', None) or product.gauge)}</b>", s["centre"]),
             Paragraph(f"{item.dia}\"" if item.dia else "-", s["centre"]),
+            Paragraph(f"<b>{text_or_dash(getattr(item, 'gauge', None) or product.gauge)}</b>", s["centre"]),
+            Paragraph(text_or_dash(getattr(item, "loop_length", None) or getattr(product, "loop_length", None)), s["centre"]),
             Paragraph(f"{item.rolls:g}" if item.rolls is not None else "-", s["right"]),
             Paragraph(format_amount(item.quantity), s["right"]),
             Paragraph(format_amount(item.rate), s["right"]),
@@ -371,18 +373,25 @@ def generate_job_work_invoice_pdf(invoice: models.Invoice, company: models.Compa
     if not items:
         rows.append([Paragraph("No items added to this invoice.", s["centre"])])
 
+    total_rolls = sum((item.rolls or 0) for item in items)
+    total_weight = sum((item.quantity or 0) for item in items)
+    
     rows.append(
-        [Paragraph("", s["tiny"])] * 9
-        + [Paragraph("<b>TOTAL :</b>", s["right"]), Paragraph("", s["right"]),
+        [Paragraph("", s["tiny"])] * 8
+        + [Paragraph("<b>TOTAL:</b>", s["bold_small"] if "bold_small" in s else s["right"]),
+           Paragraph(f"<b>{total_rolls:g}</b>" if total_rolls else "-", s["right"]),
+           Paragraph(f"<b>{format_amount(total_weight)}</b>" if total_weight else "-", s["right"]),
+           Paragraph("", s["right"]),
            Paragraph(f"<b>{money(invoice.subtotal)}</b>", s["right"])]
     )
 
-    item_table = Table(rows, colWidths=[20, 35, 45, 80, 45, 42, 35, 25, 30, 55, 55, 70], repeatRows=1)
+    item_table = Table(rows, colWidths=[20, 28, 45, 105, 42, 36, 25, 25, 32, 30, 45, 45, 59], repeatRows=1)
     zebra = [("BACKGROUND", (0, r), (-1, r), ZEBRA_ROW) for r in range(1, len(rows) - 1) if r % 2 == 0]
     item_table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), job_fill), ("TEXTCOLOR", (0, 0), (-1, 0), job_text),
         ("GRID", (0, 0), (-1, -1), 0.35, job_line), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2),
         ("BACKGROUND", (0, -1), (-1, -1), job_soft_fill),
         *zebra,
     ]))

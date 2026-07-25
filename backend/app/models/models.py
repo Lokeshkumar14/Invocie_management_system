@@ -43,6 +43,7 @@ class Product(Base):
     color = Column(String)
     gauge = Column(String)
     yarn_count = Column(String)
+    loop_length = Column(String)
     gst_percentage = Column(Float, default=0.0) # e.g., 5.0, 12.0, 18.0
     price = Column(Float, default=0.0)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
@@ -113,6 +114,7 @@ class InvoiceItem(Base):
     rolls = Column(Float)
     gauge = Column(String)
     yarn_count = Column(String)
+    loop_length = Column(String)
     gst = Column(Float, default=0.0)      # GST amount for this item
     amount = Column(Float, nullable=False)   # Total amount for this item (excluding tax or including? usually subtotal, let's store quantity * rate)
 

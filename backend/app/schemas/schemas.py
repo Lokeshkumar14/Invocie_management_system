@@ -90,6 +90,7 @@ class ProductBase(BaseModel):
     color: Optional[str] = None
     gauge: Optional[str] = None
     yarn_count: Optional[str] = None
+    loop_length: Optional[str] = None
     gst_percentage: float = 0.0
     price: float = 0.0
 
@@ -104,6 +105,7 @@ class ProductUpdate(BaseModel):
     color: Optional[str] = None
     gauge: Optional[str] = None
     yarn_count: Optional[str] = None
+    loop_length: Optional[str] = None
     gst_percentage: Optional[float] = None
     price: Optional[float] = None
 
@@ -149,6 +151,7 @@ class InvoiceItemBase(BaseModel):
     rolls: Optional[float] = None
     gauge: Optional[str] = None
     yarn_count: Optional[str] = None
+    loop_length: Optional[str] = None
 
 class InvoiceItemCreate(InvoiceItemBase):
     pass
@@ -165,6 +168,7 @@ class InvoiceItemResponse(BaseModel):
     rolls: Optional[float] = None
     gauge: Optional[str] = None
     yarn_count: Optional[str] = None
+    loop_length: Optional[str] = None
     gst: float
     amount: float
     product: Optional[ProductResponse] = None

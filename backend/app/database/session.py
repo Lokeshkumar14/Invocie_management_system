@@ -50,6 +50,7 @@ def add_missing_invoice_columns():
         "rolls": "FLOAT",
         "gauge": "VARCHAR",
         "yarn_count": "VARCHAR",
+        "loop_length": "VARCHAR",
     }
     inspector = inspect(engine)
     existing_item_columns = {column["name"] for column in inspector.get_columns("invoice_items")}
@@ -77,6 +78,8 @@ def add_missing_invoice_columns():
                 connection.execute(text("ALTER TABLE products ADD COLUMN gauge VARCHAR"))
             if "yarn_count" not in existing_product_cols:
                 connection.execute(text("ALTER TABLE products ADD COLUMN yarn_count VARCHAR"))
+            if "loop_length" not in existing_product_cols:
+                connection.execute(text("ALTER TABLE products ADD COLUMN loop_length VARCHAR"))
 
 def get_db():
     db = SessionLocal()

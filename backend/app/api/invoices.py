@@ -1,8 +1,10 @@
+import re
 from typing import List, Optional
+from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, text
 from decimal import Decimal, ROUND_HALF_UP
 from app.database.session import get_db
 from app.models import models
@@ -12,6 +14,48 @@ from app.utils.number_to_words import num_to_words
 from app.pdf.pdf_service import generate_invoice_pdf
 
 router = APIRouter(prefix="/invoice", tags=["invoices"])
+
+def generate_next_invoice_number(db: Session, invoice_type: str, invoice_date: date) -> str:
+    prefix = "JWI" if invoice_type == "job_work" else "INV"
+    year = invoice_date.year
+
+    seq_record = db.query(models.InvoiceSequence).filter(
+        models.InvoiceSequence.prefix == prefix,
+        models.InvoiceSequence.year == year
+    ).first()
+
+    current_max = seq_record.last_seq if seq_record else 0
+
+    latest_inv = db.query(models.Invoice).order_by(desc(models.Invoice.id)).first()
+    if latest_inv and latest_inv.id > current_max:
+        current_max = latest_inv.id
+
+    all_invoices = db.query(models.Invoice.invoice_number).all()
+    for (inv_num,) in all_invoices:
+        if inv_num:
+            match = re.search(r'(\d+)$', inv_num)
+            if match:
+                try:
+                    num = int(match.group(1))
+                    if num > current_max:
+                        current_max = num
+                except ValueError:
+                    pass
+
+    next_seq = current_max + 1
+
+    while True:
+        candidate = f"{prefix}-{year}-{next_seq:04d}"
+        existing = db.query(models.Invoice).filter(models.Invoice.invoice_number == candidate).first()
+        if not existing:
+            if seq_record:
+                seq_record.last_seq = next_seq
+            else:
+                seq_record = models.InvoiceSequence(prefix=prefix, year=year, last_seq=next_seq)
+                db.add(seq_record)
+            db.commit()
+            return candidate
+        next_seq += 1
 
 def get_company_details(db: Session) -> models.CompanyDetails:
     # Get the first record of company details
@@ -80,11 +124,7 @@ def create_invoice(
     # 3. Handle Auto Invoice Number
     invoice_num = invoice_data.invoice_number
     if not invoice_num or invoice_num.upper() == "AUTO":
-        # Find latest invoice to increment number
-        latest_inv = db.query(models.Invoice).order_by(desc(models.Invoice.id)).first()
-        next_id = (latest_inv.id + 1) if latest_inv else 1
-        prefix = "JWI" if invoice_type == "job_work" else "INV"
-        invoice_num = f"{prefix}-{invoice_data.invoice_date.year}-{next_id:04d}"
+        invoice_num = generate_next_invoice_number(db, invoice_type, invoice_data.invoice_date)
 
     # Verify invoice number is unique
     existing_inv = db.query(models.Invoice).filter(models.Invoice.invoice_number == invoice_num).first()
@@ -185,6 +225,127 @@ def create_invoice(
     db.commit()
     db.refresh(db_invoice)
     return db_invoice
+
+@router.put("/{invoice_id}", response_model=schemas.InvoiceResponse)
+def update_invoice(
+    invoice_id: int,
+    invoice_data: schemas.InvoiceUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(security.get_current_user)
+):
+    db_invoice = db.query(models.Invoice).filter(models.Invoice.id == invoice_id).first()
+    if not db_invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    if invoice_data.invoice_type is not None:
+        inv_type = invoice_data.invoice_type.lower()
+        if inv_type not in {"tax_invoice", "job_work"}:
+            raise HTTPException(status_code=422, detail="Invoice type must be tax_invoice or job_work")
+        db_invoice.invoice_type = inv_type
+
+    if invoice_data.invoice_number is not None and invoice_data.invoice_number != db_invoice.invoice_number:
+        existing_inv = db.query(models.Invoice).filter(
+            models.Invoice.invoice_number == invoice_data.invoice_number,
+            models.Invoice.id != invoice_id
+        ).first()
+        if existing_inv:
+            raise HTTPException(status_code=400, detail=f"Invoice number '{invoice_data.invoice_number}' already exists")
+        db_invoice.invoice_number = invoice_data.invoice_number
+
+    if invoice_data.invoice_date is not None:
+        db_invoice.invoice_date = invoice_data.invoice_date
+    if invoice_data.customer_id is not None:
+        customer = db.query(models.Customer).filter(models.Customer.id == invoice_data.customer_id).first()
+        if not customer:
+            raise HTTPException(status_code=400, detail="Customer not found")
+        db_invoice.customer_id = invoice_data.customer_id
+
+    if invoice_data.transport is not None:
+        db_invoice.transport = invoice_data.transport
+    if invoice_data.sale_order is not None:
+        db_invoice.sale_order = invoice_data.sale_order
+    if invoice_data.payment_terms is not None:
+        db_invoice.payment_terms = invoice_data.payment_terms
+    if invoice_data.challan_number is not None:
+        db_invoice.challan_number = invoice_data.challan_number
+    if invoice_data.job_work_reference is not None:
+        db_invoice.job_work_reference = invoice_data.job_work_reference
+    if invoice_data.job_work_description is not None:
+        db_invoice.job_work_description = invoice_data.job_work_description
+    if invoice_data.remarks is not None:
+        db_invoice.remarks = invoice_data.remarks
+    if invoice_data.status is not None:
+        db_invoice.status = invoice_data.status
+
+    if invoice_data.items is not None:
+        db.query(models.InvoiceItem).filter(models.InvoiceItem.invoice_id == invoice_id).delete()
+        
+        customer = db.query(models.Customer).filter(models.Customer.id == db_invoice.customer_id).first()
+        company = get_company_details(db)
+        company_state = (company.state or "").strip().lower()
+        customer_state = (customer.state or "").strip().lower() if customer else ""
+        is_same_state = bool(company_state and customer_state and company_state == customer_state)
+
+        subtotal = 0.0
+        total_gst = 0.0
+
+        for item_data in invoice_data.items:
+            product = db.query(models.Product).filter(models.Product.id == item_data.product_id).first()
+            if not product:
+                raise HTTPException(status_code=400, detail=f"Product with ID {item_data.product_id} not found")
+            
+            qty = item_data.quantity
+            rate = item_data.rate
+            basic_amount = qty * rate
+            gst_percent = product.gst_percentage or 0.0
+            item_gst = basic_amount * (gst_percent / 100.0)
+
+            db_item = models.InvoiceItem(
+                invoice_id=db_invoice.id,
+                product_id=item_data.product_id,
+                quantity=qty,
+                rate=rate,
+                dc_number=item_data.dc_number,
+                dc_date=item_data.dc_date,
+                dia=item_data.dia,
+                rolls=item_data.rolls,
+                gauge=item_data.gauge,
+                yarn_count=item_data.yarn_count,
+                loop_length=item_data.loop_length,
+                gst=item_gst,
+                amount=basic_amount
+            )
+            db.add(db_item)
+
+            subtotal += basic_amount
+            total_gst += item_gst
+
+        if is_same_state:
+            cgst = total_gst / 2.0
+            sgst = total_gst / 2.0
+            igst = 0.0
+        else:
+            cgst = 0.0
+            sgst = 0.0
+            igst = total_gst
+
+        taxable_total = subtotal + cgst + sgst + igst
+        grand_total = float(Decimal(str(taxable_total)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        round_off = grand_total - taxable_total
+        amount_words = num_to_words(grand_total)
+
+        db_invoice.subtotal = round(subtotal, 2)
+        db_invoice.cgst = round(cgst, 2)
+        db_invoice.sgst = round(sgst, 2)
+        db_invoice.igst = round(igst, 2)
+        db_invoice.round_off = round(round_off, 2)
+        db_invoice.grand_total = grand_total
+        db_invoice.amount_words = amount_words
+
+    db.commit()
+    db.refresh(db_invoice)
+    return db_invoice
+
 
 @router.delete("/{invoice_id}")
 def delete_invoice(

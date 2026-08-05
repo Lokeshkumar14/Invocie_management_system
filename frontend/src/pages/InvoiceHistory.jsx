@@ -24,7 +24,8 @@ import {
   Download,
   Delete,
   Visibility,
-  History
+  History,
+  Edit
 } from '@mui/icons-material';
 import api from '../services/api';
 
@@ -245,6 +246,16 @@ const InvoiceHistory = () => {
                             ) : (
                               <Download fontSize="small" />
                             )}
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Edit Invoice">
+                          <IconButton
+                            color="primary"
+                            size="small"
+                            onClick={() => navigate(`/invoice/edit/${inv.id}`)}
+                            sx={{ mr: 0.5 }}
+                          >
+                            <Edit fontSize="small" />
                           </IconButton>
                         </Tooltip>
                         <Tooltip title="Delete Invoice">

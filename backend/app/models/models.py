@@ -121,3 +121,12 @@ class InvoiceItem(Base):
     # Relationships
     invoice = relationship("Invoice", back_populates="items")
     product = relationship("Product")
+
+class InvoiceSequence(Base):
+    __tablename__ = "invoice_sequences"
+
+    id = Column(Integer, primary_key=True, index=True)
+    prefix = Column(String, nullable=False, index=True)
+    year = Column(Integer, nullable=False, index=True)
+    last_seq = Column(Integer, nullable=False, default=0)
+

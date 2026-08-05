@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -32,6 +32,10 @@ import api from '../services/api';
 import { numberToWords } from '../utils/numberToWords';
 
 const InvoiceCreate = () => {
+  const { id } = useParams();
+  const isEditMode = !!id;
+  const [editInvoiceType, setEditInvoiceType] = useState(null);
+
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
   const [companyDetails, setCompanyDetails] = useState(null);
@@ -61,7 +65,7 @@ const InvoiceCreate = () => {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const isJobWork = location.pathname === '/invoice/job-work';
+  const isJobWork = location.pathname === '/invoice/job-work' || editInvoiceType === 'job_work';
 
   useEffect(() => {
     const loadMetadata = async () => {
@@ -74,6 +78,52 @@ const InvoiceCreate = () => {
         setCustomers(custRes.data);
         setProducts(prodRes.data);
         setCompanyDetails(compRes.data);
+
+        if (isEditMode) {
+          const invRes = await api.get(`/invoice/${id}`);
+          const inv = invRes.data;
+          setSelectedCustomerId(inv.customer_id);
+          setSelectedCustomer(inv.customer);
+          setInvoiceNumber(inv.invoice_number);
+          setInvoiceDate(inv.invoice_date);
+          setTransport(inv.transport || '');
+          setSaleOrder(inv.sale_order || '');
+          setPaymentTerms(inv.payment_terms || 'Net 30');
+          setChallanNumber(inv.challan_number || '');
+          setJobWorkReference(inv.job_work_reference || '');
+          setJobWorkDescription(inv.job_work_description || '');
+          setRemarks(inv.remarks || '');
+          if (inv.invoice_type) {
+            setEditInvoiceType(inv.invoice_type);
+          }
+          if (inv.items && inv.items.length > 0) {
+            setItems(inv.items.map(item => {
+              const prod = prodRes.data.find(p => p.id === item.product_id);
+              const qty = item.quantity || 0;
+              const rate = item.rate || 0;
+              const gstPerc = prod?.gst_percentage || 0;
+              const amount = qty * rate;
+              const gstAmount = amount * (gstPerc / 100);
+              return {
+                product_id: item.product_id,
+                quantity: qty,
+                rate: rate,
+                hsn: prod?.hsn || '',
+                color: prod?.color || '',
+                gauge: item.gauge || prod?.gauge || '',
+                yarn_count: item.yarn_count || prod?.yarn_count || '',
+                loop_length: item.loop_length || prod?.loop_length || '',
+                gst_percentage: gstPerc,
+                amount: amount,
+                gst_amount: gstAmount,
+                dc_number: item.dc_number || '',
+                dc_date: item.dc_date || '',
+                dia: item.dia || '',
+                rolls: item.rolls !== null && item.rolls !== undefined ? item.rolls : ''
+              };
+            }));
+          }
+        }
       } catch (err) {
         console.error(err);
         showToast('Failed to fetch product or customer data', 'error');
@@ -82,7 +132,7 @@ const InvoiceCreate = () => {
       }
     };
     loadMetadata();
-  }, []);
+  }, [id, isEditMode]);
 
   const showToast = (message, severity = 'success') => {
     setToast({ open: true, message, severity });
@@ -219,13 +269,18 @@ const InvoiceCreate = () => {
         }))
       };
 
-      await api.post('/invoice', payload);
-      showToast('Invoice created successfully', 'success');
+      if (isEditMode) {
+        await api.put(`/invoice/${id}`, payload);
+        showToast('Invoice updated successfully', 'success');
+      } else {
+        await api.post('/invoice', payload);
+        showToast('Invoice created successfully', 'success');
+      }
       // Redirect to history
       setTimeout(() => navigate('/invoice/history'), 1500);
     } catch (err) {
       console.error(err);
-      showToast(err.response?.data?.detail || 'Failed to generate invoice', 'error');
+      showToast(err.response?.data?.detail || 'Failed to save invoice', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -244,7 +299,9 @@ const InvoiceCreate = () => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 1, mb: { xs: 2.5, sm: 4 } }}>
         <Box>
           <Typography variant="h4" sx={{ fontFamily: '"Outfit", sans-serif', fontWeight: 700, fontSize: { xs: '1.55rem', sm: '2.125rem' }, mb: 0.5 }}>
-            {isJobWork ? 'Create Job Work Invoice' : 'Create GST Invoice'}
+            {isEditMode
+              ? (isJobWork ? 'Edit Job Work Invoice' : 'Edit GST Invoice')
+              : (isJobWork ? 'Create Job Work Invoice' : 'Create GST Invoice')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
             {isJobWork
@@ -560,7 +617,7 @@ const InvoiceCreate = () => {
                   onClick={handleSaveInvoice}
                   disabled={submitting}
                 >
-                  {submitting ? 'Generating...' : 'Save & Print'}
+                  {submitting ? (isEditMode ? 'Updating...' : 'Generating...') : (isEditMode ? 'Update Invoice' : 'Save & Print')}
                 </Button>
                 <Button
                   variant="outlined"

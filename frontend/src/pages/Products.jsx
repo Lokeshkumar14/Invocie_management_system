@@ -196,6 +196,7 @@ const Products = () => {
                 <TableCell sx={{ fontWeight: 600 }}>Color</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>Yarn Count</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>Gauge</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>Loop Length (LL)</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>Unit</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 600 }}>Base Price (INR)</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 600 }}>GST Rate</TableCell>
@@ -205,7 +206,7 @@ const Products = () => {
             <TableBody>
               {products.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                  <TableCell colSpan={10} align="center" sx={{ py: 4, color: 'text.secondary' }}>
                     No products found. Click "Add Product" to populate details.
                   </TableCell>
                 </TableRow>
@@ -217,6 +218,7 @@ const Products = () => {
                     <TableCell>{prod.color || '-'}</TableCell>
                     <TableCell>{prod.yarn_count || '-'}</TableCell>
                     <TableCell>{prod.gauge || '-'}</TableCell>
+                    <TableCell>{prod.loop_length || '-'}</TableCell>
                     <TableCell>{prod.unit || 'Meters'}</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 500 }}>
                       ₹{prod.price.toFixed(2)}

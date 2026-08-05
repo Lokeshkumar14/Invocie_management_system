@@ -31,6 +31,7 @@ def setup_database():
     company = models.CompanyDetails(
         company_name="Test Company",
         address="123 Street, Mumbai, Maharashtra - 400001",
+        state="Maharashtra",
         gst="27AAAAA0000A1Z5",
         pan="ABCDE1234F",
         bank_name="Test Bank",
@@ -222,3 +223,76 @@ def test_job_work_invoice_fields_and_pdf_title(client):
     assert pdf_response.status_code == 200
     assert pdf_response.headers["content-type"].startswith("application/pdf")
     assert pdf_response.content.startswith(b"%PDF")
+
+def test_update_invoice(client):
+    login_response = client.post("/api/auth/login", data={"username": "testadmin", "password": "admin123"})
+    headers = {"Authorization": f"Bearer {login_response.json()['access_token']}"}
+
+    customer = client.post("/api/customers", json={"company_name": "Update Test Client", "state": "Maharashtra"}, headers=headers).json()
+    product1 = client.post("/api/products", json={"product_name": "Item 1", "gst_percentage": 10.0, "price": 100.0}, headers=headers).json()
+    product2 = client.post("/api/products", json={"product_name": "Item 2", "gst_percentage": 5.0, "price": 200.0}, headers=headers).json()
+
+    create_res = client.post("/api/invoice", json={
+        "invoice_number": "INV-UPDATE-001",
+        "invoice_date": "2026-08-01",
+        "customer_id": customer["id"],
+        "items": [{"product_id": product1["id"], "quantity": 2, "rate": 100}]
+    }, headers=headers)
+    assert create_res.status_code == 201
+    inv_id = create_res.json()["id"]
+
+    # Update invoice: change quantity and add item 2
+    update_res = client.put(f"/api/invoice/{inv_id}", json={
+        "invoice_number": "INV-UPDATE-001-MOD",
+        "items": [
+            {"product_id": product1["id"], "quantity": 5, "rate": 100},
+            {"product_id": product2["id"], "quantity": 1, "rate": 200}
+        ],
+        "remarks": "Updated invoice remarks"
+    }, headers=headers)
+
+    assert update_res.status_code == 200
+    updated_inv = update_res.json()
+    assert updated_inv["invoice_number"] == "INV-UPDATE-001-MOD"
+    assert updated_inv["remarks"] == "Updated invoice remarks"
+    assert len(updated_inv["items"]) == 2
+    # subtotal = (5*100) + (1*200) = 700
+    assert updated_inv["subtotal"] == 700.0
+
+def test_auto_invoice_number_after_deletion(client):
+    login_response = client.post("/api/auth/login", data={"username": "testadmin", "password": "admin123"})
+    headers = {"Authorization": f"Bearer {login_response.json()['access_token']}"}
+
+    customer = client.post("/api/customers", json={"company_name": "Seq Client", "state": "Maharashtra"}, headers=headers).json()
+    product = client.post("/api/products", json={"product_name": "Seq Product", "gst_percentage": 5.0, "price": 50.0}, headers=headers).json()
+
+    # Create Invoice 1
+    inv1 = client.post("/api/invoice", json={
+        "invoice_number": "AUTO",
+        "invoice_date": "2026-08-01",
+        "invoice_type": "job_work",
+        "customer_id": customer["id"],
+        "items": [{"product_id": product["id"], "quantity": 1, "rate": 50}]
+    }, headers=headers).json()
+
+    # Delete Invoice 1
+    del_res = client.delete(f"/api/invoice/{inv1['id']}", headers=headers)
+    assert del_res.status_code == 200
+
+    # Create new invoice with AUTO
+    inv2 = client.post("/api/invoice", json={
+        "invoice_number": "AUTO",
+        "invoice_date": "2026-08-01",
+        "invoice_type": "job_work",
+        "customer_id": customer["id"],
+        "items": [{"product_id": product["id"], "quantity": 2, "rate": 50}]
+    }, headers=headers).json()
+
+    # Assert sequence does not regress back to 0001
+    inv1_num = inv1["invoice_number"]
+    inv2_num = inv2["invoice_number"]
+    num1 = int(inv1_num.split("-")[-1])
+    num2 = int(inv2_num.split("-")[-1])
+    assert num2 > num1
+
+

@@ -194,6 +194,21 @@ class InvoiceBase(BaseModel):
 class InvoiceCreate(InvoiceBase):
     items: List[InvoiceItemCreate]
 
+class InvoiceUpdate(BaseModel):
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[date] = None
+    customer_id: Optional[int] = None
+    invoice_type: Optional[str] = None
+    transport: Optional[str] = None
+    sale_order: Optional[str] = None
+    payment_terms: Optional[str] = None
+    challan_number: Optional[str] = None
+    job_work_reference: Optional[str] = None
+    job_work_description: Optional[str] = None
+    remarks: Optional[str] = None
+    status: Optional[str] = None
+    items: Optional[List[InvoiceItemCreate]] = None
+
 class InvoiceResponse(InvoiceBase):
     id: int
     subtotal: float

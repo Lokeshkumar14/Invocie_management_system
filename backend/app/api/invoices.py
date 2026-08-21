@@ -19,35 +19,15 @@ def generate_next_invoice_number(db: Session, invoice_type: str, invoice_date: d
     prefix = "JWI" if invoice_type == "job_work" else "INV"
     year = invoice_date.year
 
-    seq_record = db.query(models.InvoiceSequence).filter(
-        models.InvoiceSequence.prefix == prefix,
-        models.InvoiceSequence.year == year
-    ).first()
-
-    current_max = seq_record.last_seq if seq_record else 0
-
-    latest_inv = db.query(models.Invoice).order_by(desc(models.Invoice.id)).first()
-    if latest_inv and latest_inv.id > current_max:
-        current_max = latest_inv.id
-
-    all_invoices = db.query(models.Invoice.invoice_number).all()
-    for (inv_num,) in all_invoices:
-        if inv_num:
-            match = re.search(r'(\d+)$', inv_num)
-            if match:
-                try:
-                    num = int(match.group(1))
-                    if num > current_max:
-                        current_max = num
-                except ValueError:
-                    pass
-
-    next_seq = current_max + 1
-
+    next_seq = 1
     while True:
         candidate = f"{prefix}-{year}-{next_seq:04d}"
         existing = db.query(models.Invoice).filter(models.Invoice.invoice_number == candidate).first()
         if not existing:
+            seq_record = db.query(models.InvoiceSequence).filter(
+                models.InvoiceSequence.prefix == prefix,
+                models.InvoiceSequence.year == year
+            ).first()
             if seq_record:
                 seq_record.last_seq = next_seq
             else:

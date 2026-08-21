@@ -288,11 +288,10 @@ def test_auto_invoice_number_after_deletion(client):
         "items": [{"product_id": product["id"], "quantity": 2, "rate": 50}]
     }, headers=headers).json()
 
-    # Assert sequence does not regress back to 0001
+    # Assert sequence is reused after deletion (JWI-2026-0001 recreated as JWI-2026-0001)
     inv1_num = inv1["invoice_number"]
     inv2_num = inv2["invoice_number"]
-    num1 = int(inv1_num.split("-")[-1])
-    num2 = int(inv2_num.split("-")[-1])
-    assert num2 > num1
+    assert inv1_num == "JWI-2026-0001"
+    assert inv2_num == "JWI-2026-0001"
 
 

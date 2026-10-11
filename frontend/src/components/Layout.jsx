@@ -31,6 +31,8 @@ import {
   AccountCircle
 } from '@mui/icons-material';
 
+import { getUsername, clearAuth } from '../services/api';
+
 const drawerWidth = 240;
 
 const menuItems = [
@@ -38,6 +40,7 @@ const menuItems = [
   { text: 'Create Invoice', icon: <ReceiptIcon />, path: '/invoice/create' },
   { text: 'Job Work Invoice', icon: <ReceiptIcon />, path: '/invoice/job-work' },
   { text: 'Invoice History', icon: <HistoryIcon />, path: '/invoice/history' },
+  { text: 'Quotations', icon: <ReceiptIcon />, path: '/quotations' },
   { text: 'Customers', icon: <PeopleIcon />, path: '/customers' },
   { text: 'Products', icon: <InventoryIcon />, path: '/products' },
   { text: 'Reports', icon: <BarChartIcon />, path: '/reports' },
@@ -49,7 +52,7 @@ const Layout = () => {
   const [anchorEl, setAnchorEl] = useState(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const username = localStorage.getItem('username') || 'Admin';
+  const username = getUsername();
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -64,8 +67,7 @@ const Layout = () => {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('username');
+    clearAuth();
     navigate('/login');
   };
 
@@ -91,7 +93,9 @@ const Layout = () => {
       
       <List sx={{ px: 1, py: 2, flexGrow: 1 }}>
         {menuItems.map((item) => {
-          const isSelected = location.pathname === item.path;
+          const isSelected = item.path === '/quotations'
+            ? location.pathname.startsWith('/quotations')
+            : location.pathname === item.path;
           return (
             <ListItem key={item.text} disablePadding sx={{ mb: 0.5 }}>
               <ListItemButton

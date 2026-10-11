@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 8mm 10mm;
+    background-color: #ffffff;
+  }
+  @font-face {
+    font-family: 'Arial';
+    src: url('Arial.ttf');
+  }
+  @font-face {
+    font-family: 'Arial';
+    font-weight: bold;
+    src: url('Arial-Bold.ttf');
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    font-family: 'Arial', sans-serif;
+    color: #1A202C;
+    margin: 0; padding: 0;
+    font-size: 8.5pt; line-height: 1.35;
+    background-color: #ffffff;
+  }
+  .header-table {
+    width: 100%; border-collapse: collapse; margin-bottom: 8px;
+  }
+  .logo-cell { width: 35%; vertical-align: top; }
+  .logo-cell img { max-width: 140px; height: auto; display: block; }
+  .company-info-cell { width: 65%; vertical-align: top; text-align: right; }
+  .company-title {
+    font-size: 20pt; font-weight: bold; letter-spacing: 0.5px;
+    color: #0F3846; margin: 0 0 1px 0;
+  }
+  .company-tagline { font-size: 9.5pt; font-style: italic; color: #0E4B56; margin: 0 0 3px 0; }
+  .company-meta { font-size: 8pt; color: #334155; line-height: 1.35; }
+  .gst-badge {
+    display: inline-block; background-color: #D9EBF1; color: #0F3846;
+    font-weight: bold; padding: 2px 7px; border-radius: 3px;
+    border: 1px solid #B0D3DE; font-size: 8pt; margin-top: 3px;
+  }
+  .doc-title-bar {
+    background-color: #0E4B56; color: #ffffff; padding: 6px 12px;
+    border-radius: 3px; margin-bottom: 10px; width: 100%;
+  }
+  .doc-title-table { width: 100%; border-collapse: collapse; }
+  .doc-title-left {
+    font-size: 10.5pt; font-weight: bold; text-transform: uppercase;
+    letter-spacing: 0.6px; color: #ffffff; vertical-align: middle;
+  }
+  .doc-title-right {
+    text-align: right; font-size: 8.5pt; color: #ffffff; vertical-align: middle;
+  }
+  .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+  .meta-col {
+    width: 48%; vertical-align: top; background-color: #F7FAFC;
+    border: 1px solid #D5E2E6; border-radius: 4px; padding: 8px 10px;
+  }
+  .meta-col-spacer { width: 4%; }
+  .meta-heading {
+    font-size: 8.5pt; font-weight: bold; color: #0F3846;
+    text-transform: uppercase; letter-spacing: 0.6px;
+    border-bottom: 1px solid #D5E2E6; padding-bottom: 3px; margin-bottom: 5px;
+  }
+  .meta-name { font-size: 10.5pt; font-weight: bold; color: #0F172A; margin-bottom: 2px; }
+  .meta-text { font-size: 8pt; color: #475569; line-height: 1.35; }
+  .summary-row { width: 100%; border-collapse: collapse; margin-bottom: 2px; }
+  .summary-label { font-size: 8pt; color: #64748B; width: 45%; }
+  .summary-val { font-size: 8pt; font-weight: bold; color: #1E293B; width: 55%; }
+  .table-title {
+    font-size: 9.5pt; font-weight: bold; color: #0F3846; margin: 10px 0 6px 0;
+    border-left: 3.5px solid #0F3846; padding-left: 6px;
+  }
+  .quote-table {
+    width: 100%; border-collapse: collapse; margin-bottom: 10px;
+    background-color: #ffffff; border: 1px solid #D5E2E6;
+    border-radius: 4px;
+  }
+  .quote-table th {
+    background-color: #0E4B56; color: #ffffff; font-weight: bold;
+    font-size: 8pt; text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 6px 8px; border: 1px solid #0E4B56; text-align: center;
+  }
+  .quote-table th.th-left { text-align: left; }
+  .quote-table th.th-right { text-align: right; }
+  .quote-table td {
+    padding: 6px 8px; border: 1px solid #D5E2E6; font-size: 8.5pt;
+    vertical-align: middle; line-height: 1.3;
+  }
+  .text-center { text-align: center; }
+  .text-right { text-align: right; }
+  .item-name { font-weight: bold; font-size: 9.5pt; color: #1A202C; }
+  .item-desc { font-size: 7.5pt; font-style: italic; color: #64748B; margin-top: 1px; margin-bottom: 4px; }
+  .chip {
+    display: inline-block; padding: 1px 6px; font-size: 7pt; font-weight: bold;
+    background-color: #E1EEF2; color: #0F3846; border-radius: 3px;
+    border: 1px solid #B0D3DE; margin-right: 3px;
+  }
+  .rate-val { font-size: 11pt; font-weight: bold; color: #0F3846; }
+  .rate-sub { font-size: 7pt; color: #64748B; margin-top: 1px; }
+  .terms-card {
+    background-color: #F7FAFC; border: 1px solid #D5E2E6;
+    border-radius: 4px; padding: 8px 10px; margin-top: 8px; margin-bottom: 10px;
+  }
+  .terms-title {
+    font-size: 8.5pt; font-weight: bold; color: #0F3846;
+    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 5px;
+  }
+  .terms-row { font-size: 7.8pt; color: #1E293B; margin-bottom: 3px; line-height: 1.35; }
+  .terms-row strong { color: #0F172A; }
+  .sig-table { width: 100%; border-collapse: collapse; margin-top: 35px; margin-bottom: 10px; }
+  .sig-cell { width: 48%; vertical-align: top; text-align: center; padding: 0 10px; }
+  .sig-line {
+    border-top: 1px dotted #94A3B8; padding-top: 5px;
+    font-size: 9pt; font-weight: bold; color: #1E293B;
+  }
+  .sig-sub { font-size: 7.5pt; color: #64748B; margin-top: 2px; }
+  .footer-note {
+    margin-top: 15px; text-align: center; font-size: 8pt; color: #64748B;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+  <table class="header-table">
+    <tr>
+      <td class="logo-cell">
+        {% if logo_base64 %}
+        <img src="data:image/png;base64,{{ logo_base64 }}" alt="Company Logo">
+        {% else %}
+        <img src="logo.png" alt="Company Logo">
+        {% endif %}
+      </td>
+      <td class="company-info-cell">
+        <div class="company-title">L.P. KNITS</div>
+        <div class="company-tagline">Knit your Style</div>
+        <div class="company-meta">
+          <strong>Proprietor:</strong> Lakshmanan &nbsp;|&nbsp; <strong>Mobile:</strong> +91 99943 83677<br>
+          <strong>Address:</strong> S.F.No: 1/372 J, Radha Nagar, Nallathupalayam Main Road,<br>
+          Roja Nagar North, Tirupur - 641 607, Tamil Nadu, India.<br>
+          <strong>Email:</strong> lakshmanv1974@gmail.com<br>
+          <span class="gst-badge">GSTIN: 33AEKPL4447C1ZQ</span>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="doc-title-bar">
+    <table class="doc-title-table">
+      <tr>
+        <td class="doc-title-left">KNITTING JOB WORK QUOTATION</td>
+        <td class="doc-title-right">Quote Ref: {{ quote.quote_no }} &nbsp;|&nbsp; Date: {{ quote.date }}</td>
+      </tr>
+    </table>
+  </div>
+
+  <table class="meta-table">
+    <tr>
+      <td class="meta-col">
+        <div class="meta-heading">QUOTATION PREPARED FOR</div>
+        <div class="meta-name">{{ quote.client_name }}</div>
+        <div class="meta-text">
+          {{ quote.client_address | replace('\n', '<br>') }}<br>
+          {% if quote.client_gst %}<strong>GSTIN:</strong> {{ quote.client_gst }}<br>{% endif %}
+          <strong>Subject:</strong> {{ quote.subject or 'Knitting Charges Quotation for 2 Thread French Terry' }}
+        </div>
+      </td>
+      <td class="meta-col-spacer"></td>
+      <td class="meta-col">
+        <div class="meta-heading">QUOTATION SUMMARY</div>
+        <table class="summary-row">
+          <tr><td class="summary-label">Quotation No:</td><td class="summary-val">{{ quote.quote_no }}</td></tr>
+          <tr><td class="summary-label">Date of Issue:</td><td class="summary-val">{{ quote.date }}</td></tr>
+          <tr><td class="summary-label">Validity:</td><td class="summary-val">{{ quote.validity or '30 Days from date of issue' }}</td></tr>
+          <tr><td class="summary-label">Machine Type:</td><td class="summary-val">Circular Knitting Machine</td></tr>
+          <tr><td class="summary-label">Machine Dia / Gauge:</td><td class="summary-val">{{ quote.line_items[0].dia if quote.line_items else '24"' }} Dia / {{ quote.line_items[0].gauge if quote.line_items else '20GG' }}</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <div class="table-title">Commercial Details & Rate Schedule</div>
+
+  <table class="quote-table">
+    <thead>
+      <tr>
+        <th style="width: 8%;">S.NO</th>
+        <th class="th-left" style="width: 44%;">FABRIC QUALITY & SPECIFICATION</th>
+        <th style="width: 12%;">DIAMETER</th>
+        <th style="width: 12%;">GAUGE</th>
+        <th style="width: 10%;">UNIT</th>
+        <th class="th-right" style="width: 14%;">KNITTING<br>RATE</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in quote.line_items %}
+      <tr>
+        <td class="text-center" style="font-weight: bold; color: #0F3846;">{{ "%02d"|format(loop.index) }}</td>
+        <td>
+          <div class="item-name">{{ item.name }}</div>
+          <div class="item-desc">{{ item.desc or 'Uniform loop formation, high quality defect-free finish' }}</div>
+          <div>
+            <span class="chip">Dia: {{ item.dia }}</span>
+            <span class="chip">Gauge: {{ item.gauge }}</span>
+            <span class="chip">{{ item.category or 'Loop Knit' }}</span>
+          </div>
+        </td>
+        <td class="text-center" style="font-weight: bold;">{{ item.dia }}</td>
+        <td class="text-center" style="font-weight: bold;">{{ item.gauge }}</td>
+        <td class="text-center">Per Kg</td>
+        <td class="text-right">
+          <div class="rate-val">Rs. {{ "%.2f"|format(item.rate) }}</div>
+          <div class="rate-sub">/ kg (+ GST extra)</div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td class="text-center" style="font-weight: bold; color: #0F3846;">01</td>
+        <td>
+          <div class="item-name">2 Thread French Terry</div>
+          <div class="item-desc">Uniform loop formation, high quality defect-free finish</div>
+          <div>
+            <span class="chip">Dia: 24"</span>
+            <span class="chip">Gauge: 20GG</span>
+            <span class="chip">Loop Knit</span>
+          </div>
+        </td>
+        <td class="text-center" style="font-weight: bold;">24"</td>
+        <td class="text-center" style="font-weight: bold;">20 GG</td>
+        <td class="text-center">Per Kg</td>
+        <td class="text-right">
+          <div class="rate-val">Rs. 16.00</div>
+          <div class="rate-sub">/ kg (+ GST extra)</div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="terms-card">
+    <div class="terms-title">STANDARD TERMS & CONDITIONS</div>
+    <div class="terms-row">1. <strong>Yarn Supply & Waxing:</strong> Yarn must be delivered on sound cones with standard paraffin waxing. Process invisible wastage is standard (1.5% to 2.0%) as per Tirupur textile industry norms.</div>
+    <div class="terms-row">2. <strong>Taxes:</strong> GST as applicable will be charged extra on the knitting invoice amount.</div>
+    <div class="terms-row">3. <strong>Freight & Delivery:</strong> Inward yarn freight to our unit and outward greige fabric transportation from our unit shall be arranged on your account.</div>
+    <div class="terms-row">4. <strong>Payment Terms:</strong> Payment within 15 to 30 days from the invoice date, or as mutually agreed.</div>
+    <div class="terms-row">5. <strong>Quality Inspection:</strong> Complete roll-to-roll continuous knitting inspection ensuring zero barree, uniform loop pile, and zero needle defect.</div>
+  </div>
+
+  <table class="sig-table">
+    <tr>
+      <td class="sig-cell">
+        <div class="sig-line">Accepted By ({{ quote.client_name | replace('M/s. ', '') }})</div>
+        <div class="sig-sub">Authorized Signatory & Seal</div>
+      </td>
+      <td class="meta-col-spacer"></td>
+      <td class="sig-cell">
+        <div class="sig-line">For L.P. KNITS</div>
+        <div class="sig-sub">Lakshmanan (Authorized Signatory)</div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="footer-note">
+    Thank you for your business inquiry with L.P. Knits. We assure you of the highest quality standards and timely delivery.
+  </div>
+</body>
+</html>

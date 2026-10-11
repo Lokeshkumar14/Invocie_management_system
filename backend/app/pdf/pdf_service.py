@@ -699,3 +699,270 @@ def _hr(width: float = 540, color=BORDER_GREY, thickness: float = 0.75):
     line = Table([[""]], colWidths=[width], rowHeights=[thickness])
     line.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), color)]))
     return line
+
+
+def generate_quotation_pdf(quotation: models.Quotation, company: models.CompanyDetails) -> io.BytesIO:
+    """Generate high-precision PDF for a Quotation using ReportLab matching Invoice_app design."""
+    from reportlab.platypus import HRFlowable
+    
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        leftMargin=28,
+        rightMargin=28,
+        topMargin=22,
+        bottomMargin=22
+    )
+    styles = getSampleStyleSheet()
+    normal = styles['Normal']
+
+    TEAL_PRIMARY = colors.HexColor('#0F3846')
+    TEAL_BANNER = colors.HexColor('#0E4B56')
+    BADGE_BG = colors.HexColor('#D9EBF1')
+    BADGE_BORDER = colors.HexColor('#B0D3DE')
+    CARD_BG = colors.HexColor('#F7FAFC')
+    CARD_BORDER = colors.HexColor('#D5E2E6')
+    TEXT_DARK = colors.HexColor('#1A202C')
+    TEXT_MUTED = colors.HexColor('#4A5568')
+
+    title_s = ParagraphStyle('CompTitle', parent=normal, fontName='Roboto-Bold', fontSize=22, leading=24, textColor=TEAL_PRIMARY, alignment=2)
+    tag_s = ParagraphStyle('CompTag', parent=normal, fontName='Roboto', fontSize=10, leading=12, textColor=TEAL_BANNER, alignment=2)
+    meta_s = ParagraphStyle('MetaRight', parent=normal, fontName='Roboto', fontSize=8, leading=11, textColor=TEXT_DARK, alignment=2)
+    badge_s = ParagraphStyle('BadgeStyle', parent=normal, fontName='Roboto-Bold', fontSize=8, leading=10, textColor=TEAL_PRIMARY, alignment=1)
+
+    ban_l = ParagraphStyle('BanL', parent=normal, fontName='Roboto-Bold', fontSize=10.5, leading=12, textColor=colors.white)
+    ban_r = ParagraphStyle('BanR', parent=normal, fontName='Roboto', fontSize=8.5, leading=10, textColor=colors.white, alignment=2)
+
+    box_h = ParagraphStyle('BoxH', parent=normal, fontName='Roboto-Bold', fontSize=8.5, leading=10, textColor=TEAL_PRIMARY)
+    cust_n = ParagraphStyle('CustName', parent=normal, fontName='Roboto-Bold', fontSize=10, leading=12, textColor=TEXT_DARK)
+    cust_s = ParagraphStyle('CustSub', parent=normal, fontName='Roboto', fontSize=8, leading=10.5, textColor=TEXT_MUTED)
+
+    sum_l = ParagraphStyle('SumL', parent=normal, fontName='Roboto', fontSize=8, leading=10, textColor=TEXT_MUTED)
+    sum_v = ParagraphStyle('SumV', parent=normal, fontName='Roboto-Bold', fontSize=8, leading=10, textColor=TEXT_DARK)
+
+    th_c = ParagraphStyle('THC', parent=normal, fontName='Roboto-Bold', fontSize=8, leading=9.5, textColor=colors.white, alignment=1)
+    th_l = ParagraphStyle('THL', parent=normal, fontName='Roboto-Bold', fontSize=8, leading=9.5, textColor=colors.white, alignment=0)
+    th_r = ParagraphStyle('THR', parent=normal, fontName='Roboto-Bold', fontSize=8, leading=9.5, textColor=colors.white, alignment=2)
+
+    it_n = ParagraphStyle('ItmN', parent=normal, fontName='Roboto-Bold', fontSize=9, leading=11, textColor=TEXT_DARK)
+    it_d = ParagraphStyle('ItmD', parent=normal, fontName='Roboto', fontSize=7.5, leading=9, textColor=TEXT_MUTED)
+    it_c = ParagraphStyle('ItmC', parent=normal, fontName='Roboto', fontSize=8.5, leading=10, textColor=TEXT_DARK, alignment=1)
+    it_rate = ParagraphStyle('RateV', parent=normal, fontName='Roboto-Bold', fontSize=10.5, leading=12, textColor=TEAL_PRIMARY, alignment=2)
+    it_sub = ParagraphStyle('RateS', parent=normal, fontName='Roboto', fontSize=7, leading=8.5, textColor=TEXT_MUTED, alignment=2)
+
+    term_h = ParagraphStyle('TermH', parent=normal, fontName='Roboto-Bold', fontSize=8.5, leading=10, textColor=TEAL_PRIMARY)
+    term_p = ParagraphStyle('TermP', parent=normal, fontName='Roboto', fontSize=7.5, leading=9.5, textColor=TEXT_DARK)
+
+    sig_l = ParagraphStyle('SigL', parent=normal, fontName='Roboto-Bold', fontSize=8.5, leading=10, textColor=TEXT_DARK, alignment=1)
+    sig_s = ParagraphStyle('SigS', parent=normal, fontName='Roboto', fontSize=7.5, leading=9, textColor=TEXT_MUTED, alignment=1)
+    foot_p = ParagraphStyle('Foot', parent=normal, fontName='Roboto', fontSize=7.5, leading=9, textColor=TEXT_MUTED, alignment=1)
+
+    story = []
+
+    # 1. Header Table
+    logo_file = os.path.join(os.path.dirname(__file__), '..', 'assets', 'images', 'logo.png')
+    logo_w = Image(logo_file, width=135, height=75) if os.path.exists(logo_file) else Paragraph('<b>L.P. KNITS</b>', title_s)
+
+    badge_cell = Table([[Paragraph('GSTIN: 33AEKPL4447C1ZQ', badge_s)]], colWidths=[140])
+    badge_cell.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), BADGE_BG),
+        ('BOX', (0, 0), (-1, -1), 0.8, BADGE_BORDER),
+        ('TOPPADDING', (0, 0), (-1, -1), 2),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
+    ]))
+
+    comp_info = [
+        Paragraph('L.P. KNITS', title_s),
+        Paragraph('<i>Knit your Style</i>', tag_s),
+        Spacer(1, 3),
+        Paragraph('<b>Proprietor:</b> Lakshmanan &nbsp;|&nbsp; <b>Mobile:</b> +91 99943 83677', meta_s),
+        Paragraph('S.F.No: 1/372 J, Radha Nagar, Nallathupalayam Main Road,<br/>Roja Nagar North, Tirupur - 641 607, Tamil Nadu, India.', meta_s),
+        Paragraph('<b>Email:</b> lakshmanv1974@gmail.com', meta_s),
+        Spacer(1, 3),
+        Table([['', badge_cell]], colWidths=[245, 145], style=[('ALIGN', (1, 0), (1, 0), 'RIGHT'), ('LEFTPADDING', (0, 0), (-1, -1), 0), ('RIGHTPADDING', (0, 0), (-1, -1), 0), ('TOPPADDING', (0, 0), (-1, -1), 0), ('BOTTOMPADDING', (0, 0), (-1, -1), 0)])
+    ]
+
+    ht = Table([[logo_w, comp_info]], colWidths=[150, 390])
+    ht.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    story.append(ht)
+    story.append(Spacer(1, 8))
+
+    # 2. Banner
+    quote_no = quotation.quotation_number or 'QT-2026-0001'
+    quote_date_str = quotation.quotation_date.strftime('%d-%m-%Y') if quotation.quotation_date else '-'
+    ban_table = Table([[Paragraph('KNITTING JOB WORK QUOTATION', ban_l), Paragraph(f'Quote Ref: {quote_no} &nbsp;|&nbsp; Date: {quote_date_str}', ban_r)]], colWidths=[270, 270])
+    ban_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), TEAL_BANNER),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    story.append(ban_table)
+    story.append(Spacer(1, 8))
+
+    # 3. Prepared For & Summary Box
+    cust = getattr(quotation, 'customer', None)
+    c_name = str(quotation.customer_name or (cust.company_name if cust and getattr(cust, 'company_name', None) else '') or 'Valued Client')
+    if not c_name.startswith('M/s.'):
+        c_name = f'M/s. {c_name}'
+    c_addr = str(quotation.customer_address or (cust.address if cust and getattr(cust, 'address', None) else '') or '')
+    c_gst = str(quotation.customer_gst or (cust.gst_number if cust and getattr(cust, 'gst_number', None) else '') or '')
+    subject = str(quotation.job_work_description or quotation.remarks or 'Knitting Job Work Rate Quotation')
+
+    left_prep = [
+        Paragraph('QUOTATION PREPARED FOR', box_h),
+        HRFlowable(width='100%', thickness=0.8, color=CARD_BORDER, spaceBefore=2, spaceAfter=4),
+        Paragraph(c_name, cust_n),
+        Paragraph(c_addr.replace('\n', '<br/>') if c_addr else 'Tirupur, Tamil Nadu', cust_s),
+        Paragraph(f'<b>GSTIN:</b> {c_gst}' if c_gst else '', cust_s),
+        Paragraph(f'<b>Subject:</b> {subject}', cust_s)
+    ]
+
+    first_item = quotation.items[0] if getattr(quotation, 'items', None) else None
+    first_dia = first_item.dia if first_item and getattr(first_item, 'dia', None) else '24"'
+    first_gauge = first_item.gauge if first_item and getattr(first_item, 'gauge', None) else '20GG'
+    valid_str = quotation.valid_until.strftime('%d-%m-%Y') if getattr(quotation, 'valid_until', None) and quotation.valid_until else '30 Days from date of issue'
+
+    sum_items = [
+        [Paragraph('Quotation No:', sum_l), Paragraph(quote_no, sum_v)],
+        [Paragraph('Date of Issue:', sum_l), Paragraph(quote_date_str, sum_v)],
+        [Paragraph('Validity:', sum_l), Paragraph(valid_str, sum_v)],
+        [Paragraph('Machine Type:', sum_l), Paragraph('Circular Knitting Machine', sum_v)],
+        [Paragraph('Machine Dia / Gauge:', sum_l), Paragraph(f'{first_dia} Dia / {first_gauge}', sum_v)],
+    ]
+    st = Table(sum_items, colWidths=[100, 150])
+    st.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+    ]))
+    right_sum = [
+        Paragraph('QUOTATION SUMMARY', box_h),
+        HRFlowable(width='100%', thickness=0.8, color=CARD_BORDER, spaceBefore=2, spaceAfter=4),
+        st
+    ]
+
+    meta_t = Table([[left_prep, right_sum]], colWidths=[262, 262])
+    meta_t.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), CARD_BG),
+        ('BOX', (0, 0), (-1, -1), 0.8, CARD_BORDER),
+        ('LINEBEFORE', (1, 0), (1, 0), 0.8, CARD_BORDER),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    story.append(meta_t)
+    story.append(Spacer(1, 8))
+
+    # 4. Commercial Details Title
+    story.append(Paragraph('<b>Commercial Details &amp; Rate Schedule</b>', ParagraphStyle('CD', parent=normal, fontName='Roboto-Bold', fontSize=10, leading=12, textColor=TEXT_DARK)))
+    story.append(Spacer(1, 4))
+
+    # 5. Rate Table
+    rows = [
+        [Paragraph('S.NO', th_c),
+         Paragraph('FABRIC QUALITY &amp; SPECIFICATION', th_l),
+         Paragraph('DIAMETER', th_c),
+         Paragraph('GAUGE', th_c),
+         Paragraph('UNIT', th_c),
+         Paragraph('KNITTING<br/>RATE', th_r)]
+    ]
+
+    for idx, item in enumerate(quotation.items or [], start=1):
+        p_name = item.product_name or (item.product.product_name if item.product else '2 Thread French Terry')
+        p_desc = item.product.description if item.product and item.product.description else 'Uniform loop formation, high quality defect-free finish'
+        dia_v = item.dia or '24"'
+        gauge_v = item.gauge or '20 GG'
+        unit_v = item.product.unit if item.product and item.product.unit else 'Per Kg'
+        rate_v = float(item.rate or 0)
+
+        chip_txt = f'<font color="#0F3846"><b>Dia: {dia_v} &nbsp;|&nbsp; Gauge: {gauge_v} &nbsp;|&nbsp; Loop Knit</b></font>'
+        item_cell = [
+            Paragraph(p_name, it_n),
+            Paragraph(f'<i>{p_desc}</i>', it_d),
+            Spacer(1, 2),
+            Paragraph(chip_txt, it_d)
+        ]
+        rate_cell = [
+            Paragraph(f'Rs. {rate_v:.2f}', it_rate),
+            Paragraph('/ kg (+ GST extra)', it_sub)
+        ]
+        rows.append([
+            Paragraph(f'{idx:02d}', it_c),
+            item_cell,
+            Paragraph(dia_v, it_c),
+            Paragraph(gauge_v, it_c),
+            Paragraph(unit_v, it_c),
+            rate_cell
+        ])
+
+    rate_t = Table(rows, colWidths=[36, 230, 64, 60, 50, 100])
+    rate_t.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), TEAL_BANNER),
+        ('GRID', (0, 0), (-1, -1), 0.8, CARD_BORDER),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 5),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
+    ]))
+    story.append(rate_t)
+    story.append(Spacer(1, 8))
+
+    # 6. Terms
+    terms_txt = [
+        '1. <b>Yarn Supply &amp; Waxing:</b> Yarn must be delivered on sound cones with standard paraffin waxing. Process invisible wastage is standard (1.5% to 2.0%) as per Tirupur textile industry norms.',
+        '2. <b>Taxes:</b> GST as applicable will be charged extra on the knitting invoice amount.',
+        '3. <b>Freight &amp; Delivery:</b> Inward yarn freight to our unit and outward greige fabric transportation from our unit shall be arranged on your account.',
+        '4. <b>Payment Terms:</b> Payment within 15 to 30 days from the invoice date, or as mutually agreed.',
+        '5. <b>Quality Inspection:</b> Complete roll-to-roll continuous knitting inspection ensuring zero barree, uniform loop pile, and zero needle defect.'
+    ]
+    terms_box = [Paragraph('STANDARD TERMS &amp; CONDITIONS', term_h), Spacer(1, 2)] + [Paragraph(t, term_p) for t in terms_txt]
+    terms_t = Table([[terms_box]], colWidths=[540])
+    terms_t.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), CARD_BG),
+        ('BOX', (0, 0), (-1, -1), 0.8, CARD_BORDER),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    story.append(terms_t)
+    story.append(Spacer(1, 14))
+
+    # 7. Signatures
+    clean_cn = c_name.replace('M/s. ', '')
+    sig_t = Table([
+        [Paragraph('-----------------------------------------------------------', sig_l), Paragraph('', normal), Paragraph('-----------------------------------------------------------', sig_l)],
+        [Paragraph(f'Accepted By ({clean_cn})', sig_l), Paragraph('', normal), Paragraph('For L.P. KNITS', sig_l)],
+        [Paragraph('Authorized Signatory &amp; Seal', sig_s), Paragraph('', normal), Paragraph('Lakshmanan (Authorized Signatory)', sig_s)],
+    ], colWidths=[235, 70, 235])
+    sig_t.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
+    ]))
+    story.append(sig_t)
+    story.append(Spacer(1, 10))
+
+    # 8. Footer Note
+    story.append(Paragraph('<i>Thank you for your business inquiry with L.P. KNITS. We assure you of the highest quality standards and timely delivery.</i>', foot_p))
+
+    doc.build(story)
+    buffer.seek(0)
+    return buffer
+
+

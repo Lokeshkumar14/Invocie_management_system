@@ -15,6 +15,7 @@ import Customers from './pages/Customers';
 import Products from './pages/Products';
 import InvoiceCreate from './pages/InvoiceCreate';
 import InvoiceHistory from './pages/InvoiceHistory';
+import Quotations from './pages/Quotations';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 
@@ -39,6 +40,10 @@ function App() {
             <Route path="invoice/job-work" element={<InvoiceCreate />} />
             <Route path="invoice/edit/:id" element={<InvoiceCreate />} />
             <Route path="invoice/history" element={<InvoiceHistory />} />
+            <Route path="quotations" element={<Quotations defaultTab={0} />} />
+            <Route path="quotations/create" element={<Quotations defaultTab={0} />} />
+            <Route path="quotations/edit/:id" element={<Quotations defaultTab={0} />} />
+            <Route path="quotations/history" element={<Quotations defaultTab={1} />} />
             <Route path="customers" element={<Customers />} />
             <Route path="products" element={<Products />} />
             <Route path="reports" element={<Reports />} />

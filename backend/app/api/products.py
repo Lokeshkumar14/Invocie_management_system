@@ -44,7 +44,9 @@ def create_product(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(security.get_current_user)
 ):
-    db_product = models.Product(**product.dict())
+    product_dict = product.dict()
+    product_dict["hsn"] = (product_dict.get("hsn") or "").strip() or "998821"
+    db_product = models.Product(**product_dict)
     db.add(db_product)
     db.commit()
     db.refresh(db_product)

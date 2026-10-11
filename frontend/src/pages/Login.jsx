@@ -18,7 +18,7 @@ import {
   Lock,
   Person
 } from '@mui/icons-material';
-import api from '../services/api';
+import api, { setAuth } from '../services/api';
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -44,8 +44,7 @@ const Login = () => {
 
       const { access_token } = response.json ? response.json() : response.data;
       
-      localStorage.setItem('token', access_token);
-      localStorage.setItem('username', data.username);
+      setAuth(access_token, data.username);
       
       navigate('/');
     } catch (err) {

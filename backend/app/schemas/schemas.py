@@ -84,7 +84,7 @@ class CustomerResponse(CustomerBase):
 # Product Schemas
 class ProductBase(BaseModel):
     product_name: str
-    hsn: Optional[str] = None
+    hsn: Optional[str] = "998821"
     description: Optional[str] = None
     unit: Optional[str] = None
     color: Optional[str] = None
@@ -224,6 +224,104 @@ class InvoiceResponse(InvoiceBase):
 
     class Config:
         from_attributes = True
+
+# Quotation Items
+class QuotationItemBase(BaseModel):
+    product_id: Optional[int] = None
+    product_name: Optional[str] = None
+    quantity: float
+    rate: float
+    dc_number: Optional[str] = None
+    dc_date: Optional[date] = None
+    dia: Optional[str] = None
+    rolls: Optional[float] = None
+    gauge: Optional[str] = None
+    yarn_count: Optional[str] = None
+    loop_length: Optional[str] = None
+
+class QuotationItemCreate(QuotationItemBase):
+    pass
+
+class QuotationItemResponse(BaseModel):
+    id: int
+    quotation_id: int
+    product_id: Optional[int] = None
+    product_name: Optional[str] = None
+    quantity: float
+    rate: float
+    dc_number: Optional[str] = None
+    dc_date: Optional[date] = None
+    dia: Optional[str] = None
+    rolls: Optional[float] = None
+    gauge: Optional[str] = None
+    yarn_count: Optional[str] = None
+    loop_length: Optional[str] = None
+    gst: float
+    amount: float
+    product: Optional[ProductResponse] = None
+
+    class Config:
+        from_attributes = True
+
+# Quotation
+class QuotationBase(BaseModel):
+    quotation_number: Optional[str] = None
+    quotation_date: date
+    valid_until: Optional[date] = None
+    customer_id: Optional[int] = None
+    customer_name: Optional[str] = None
+    customer_address: Optional[str] = None
+    customer_gst: Optional[str] = None
+    quotation_type: str = "tax_invoice"
+    transport: Optional[str] = None
+    sale_order: Optional[str] = None
+    payment_terms: Optional[str] = None
+    challan_number: Optional[str] = None
+    job_work_reference: Optional[str] = None
+    job_work_description: Optional[str] = None
+    remarks: Optional[str] = None
+    status: Optional[str] = "pending"
+
+class QuotationCreate(QuotationBase):
+    items: List[QuotationItemCreate]
+
+class QuotationUpdate(BaseModel):
+    quotation_number: Optional[str] = None
+    quotation_date: Optional[date] = None
+    valid_until: Optional[date] = None
+    customer_id: Optional[int] = None
+    customer_name: Optional[str] = None
+    customer_address: Optional[str] = None
+    customer_gst: Optional[str] = None
+    quotation_type: Optional[str] = None
+    transport: Optional[str] = None
+    sale_order: Optional[str] = None
+    payment_terms: Optional[str] = None
+    challan_number: Optional[str] = None
+    job_work_reference: Optional[str] = None
+    job_work_description: Optional[str] = None
+    remarks: Optional[str] = None
+    status: Optional[str] = None
+    items: Optional[List[QuotationItemCreate]] = None
+
+class QuotationResponse(QuotationBase):
+    id: int
+    quotation_number: str
+    subtotal: float
+    cgst: float
+    sgst: float
+    igst: float
+    round_off: float
+    grand_total: float
+    amount_words: str
+    converted_invoice_id: Optional[int] = None
+    created_at: datetime
+    customer: Optional[CustomerResponse] = None
+    items: List[QuotationItemResponse] = []
+
+    class Config:
+        from_attributes = True
+
 
 # Analytics / Report Schemas
 class DailySales(BaseModel):

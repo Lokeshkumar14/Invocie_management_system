@@ -20,7 +20,10 @@ import {
   Divider,
   Snackbar,
   Alert,
-  CircularProgress
+  CircularProgress,
+  Chip,
+  useTheme,
+  useMediaQuery
 } from '@mui/material';
 import {
   Add,
@@ -35,6 +38,9 @@ const InvoiceCreate = () => {
   const { id } = useParams();
   const isEditMode = !!id;
   const [editInvoiceType, setEditInvoiceType] = useState(null);
+  
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
@@ -439,93 +445,264 @@ const InvoiceCreate = () => {
                 </Button>
               </Box>
 
-              <TableContainer component={Paper} sx={{ boxShadow: 'none', border: '1px solid #f1f5f9', maxWidth: '100%' }}>
-                <Table size="small" sx={{ minWidth: isJobWork ? 980 : 760 }} aria-label="Invoice items. Scroll sideways on small screens to see all columns.">
-                  <TableHead sx={{ bgcolor: '#f8fafc' }}>
-                    <TableRow>
-                      {isJobWork && <TableCell sx={{ fontWeight: 600 }}>DC No.</TableCell>}
-                      {isJobWork && <TableCell sx={{ fontWeight: 600 }}>DC Date</TableCell>}
-                      <TableCell sx={{ minWidth: 160, fontWeight: 600 }}>{isJobWork ? 'Fabric / Work' : 'Product Name'}</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>HSN / SAC</TableCell>
-                      {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Count</TableCell>}
-                      {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Dia</TableCell>}
-                      {isJobWork && <TableCell sx={{ fontWeight: 600 }}>GG</TableCell>}
-                      {isJobWork && <TableCell sx={{ fontWeight: 600 }}>LL</TableCell>}
-                      {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Rolls</TableCell>}
-                      <TableCell sx={{ fontWeight: 600 }}>{isJobWork ? 'Weight' : 'Qty'}</TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>Rate</TableCell>
-                      {!isJobWork && <TableCell sx={{ fontWeight: 600 }}>GST %</TableCell>}
-                      <TableCell align="right" sx={{ fontWeight: 600 }}>Amount</TableCell>
-                      <TableCell align="center" sx={{ width: 50 }}></TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {items.map((item, idx) => (
-                      <TableRow key={idx}>
-                        {isJobWork && <TableCell><TextField size="small" value={item.dc_number} onChange={(e) => handleItemChange(idx, 'dc_number', e.target.value)} sx={{ width: 70 }} /></TableCell>}
-                        {isJobWork && <TableCell><TextField type="date" size="small" value={item.dc_date} onChange={(e) => handleItemChange(idx, 'dc_date', e.target.value)} sx={{ width: 125 }} /></TableCell>}
-                        <TableCell>
+              {isMobile ? (
+                /* Mobile Stacked Items Card View */
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {items.map((item, idx) => (
+                    <Paper
+                      key={idx}
+                      variant="outlined"
+                      sx={{
+                        p: { xs: 1.5, sm: 2 },
+                        borderRadius: 2,
+                        bgcolor: 'grey.50',
+                        position: 'relative',
+                        border: '1px solid #e2e8f0'
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                        <Chip
+                          label={`Item #${idx + 1}`}
+                          size="small"
+                          color="primary"
+                          variant="outlined"
+                          sx={{ fontWeight: 700 }}
+                        />
+                        <IconButton
+                          size="small"
+                          color="error"
+                          disabled={items.length === 1}
+                          onClick={() => handleRemoveRow(idx)}
+                        >
+                          <Delete fontSize="small" />
+                        </IconButton>
+                      </Box>
+
+                      <Grid container spacing={1.5}>
+                        {/* Product / Fabric Selector */}
+                        <Grid item xs={12}>
                           <TextField
                             select
                             fullWidth
                             size="small"
+                            label={isJobWork ? 'Fabric / Work Quality' : 'Product Name'}
                             value={item.product_id}
                             onChange={(e) => handleItemChange(idx, 'product_id', e.target.value)}
                           >
-                            {products.map(p => (
+                            {products.map((p) => (
                               <MenuItem key={p.id} value={p.id}>
                                 {p.product_name} {p.color ? `(${p.color})` : ''}
                               </MenuItem>
                             ))}
                           </TextField>
-                        </TableCell>
-                        <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
-                          {item.hsn || '-'}
-                        </TableCell>
-                        {isJobWork && <TableCell><TextField size="small" value={item.yarn_count} onChange={(e) => handleItemChange(idx, 'yarn_count', e.target.value)} sx={{ width: 75 }} /></TableCell>}
-                        {isJobWork && <TableCell><TextField size="small" value={item.dia} onChange={(e) => handleItemChange(idx, 'dia', e.target.value)} sx={{ width: 65 }} /></TableCell>}
-                        {isJobWork && <TableCell><TextField size="small" value={item.gauge} onChange={(e) => handleItemChange(idx, 'gauge', e.target.value)} sx={{ width: 65 }} /></TableCell>}
-                        {isJobWork && <TableCell><TextField size="small" value={item.loop_length} onChange={(e) => handleItemChange(idx, 'loop_length', e.target.value)} sx={{ width: 65 }} /></TableCell>}
-                        {isJobWork && <TableCell><TextField type="number" size="small" inputProps={{ min: '0', step: 'any' }} value={item.rolls} onChange={(e) => handleItemChange(idx, 'rolls', e.target.value)} sx={{ width: 65 }} /></TableCell>}
-                        <TableCell>
+                        </Grid>
+
+                        {isJobWork && (
+                          <>
+                            {/* DC No & Date */}
+                            <Grid item xs={6}>
+                              <TextField
+                                label="DC No."
+                                size="small"
+                                fullWidth
+                                value={item.dc_number}
+                                onChange={(e) => handleItemChange(idx, 'dc_number', e.target.value)}
+                              />
+                            </Grid>
+                            <Grid item xs={6}>
+                              <TextField
+                                label="DC Date"
+                                type="date"
+                                size="small"
+                                fullWidth
+                                InputLabelProps={{ shrink: true }}
+                                value={item.dc_date}
+                                onChange={(e) => handleItemChange(idx, 'dc_date', e.target.value)}
+                              />
+                            </Grid>
+
+                            {/* Knitting Specifications */}
+                            <Grid item xs={6} sm={3}>
+                              <TextField
+                                label="Yarn Count"
+                                size="small"
+                                fullWidth
+                                placeholder="Count"
+                                value={item.yarn_count}
+                                onChange={(e) => handleItemChange(idx, 'yarn_count', e.target.value)}
+                              />
+                            </Grid>
+                            <Grid item xs={6} sm={3}>
+                              <TextField
+                                label="Dia"
+                                size="small"
+                                fullWidth
+                                placeholder="30"
+                                value={item.dia}
+                                onChange={(e) => handleItemChange(idx, 'dia', e.target.value)}
+                              />
+                            </Grid>
+                            <Grid item xs={6} sm={3}>
+                              <TextField
+                                label="Gauge (GG)"
+                                size="small"
+                                fullWidth
+                                placeholder="24"
+                                value={item.gauge}
+                                onChange={(e) => handleItemChange(idx, 'gauge', e.target.value)}
+                              />
+                            </Grid>
+                            <Grid item xs={6} sm={3}>
+                              <TextField
+                                label="Loop Length (LL)"
+                                size="small"
+                                fullWidth
+                                value={item.loop_length}
+                                onChange={(e) => handleItemChange(idx, 'loop_length', e.target.value)}
+                              />
+                            </Grid>
+                            <Grid item xs={12} sm={4}>
+                              <TextField
+                                label="Rolls"
+                                type="number"
+                                size="small"
+                                fullWidth
+                                value={item.rolls}
+                                onChange={(e) => handleItemChange(idx, 'rolls', e.target.value)}
+                              />
+                            </Grid>
+                          </>
+                        )}
+
+                        {/* Weight / Qty & Rate */}
+                        <Grid item xs={6}>
                           <TextField
+                            label={isJobWork ? 'Weight (kg)' : 'Quantity'}
                             type="number"
                             size="small"
-                            inputProps={{ min: "0.1", step: "any" }}
+                            fullWidth
+                            inputProps={{ min: '0.1', step: 'any' }}
                             value={item.quantity}
                             onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
-                            sx={{ width: 80 }}
                           />
-                        </TableCell>
-                        <TableCell>
+                        </Grid>
+                        <Grid item xs={6}>
                           <TextField
+                            label="Rate (₹)"
                             type="number"
                             size="small"
-                            inputProps={{ min: "0", step: "0.01" }}
+                            fullWidth
+                            inputProps={{ min: '0', step: '0.01' }}
                             value={item.rate}
                             onChange={(e) => handleItemChange(idx, 'rate', e.target.value)}
-                            sx={{ width: 100 }}
                           />
-                        </TableCell>
-                        {!isJobWork && <TableCell sx={{ fontSize: '0.85rem' }}>{item.gst_percentage}%</TableCell>}
-                        <TableCell align="right" sx={{ fontWeight: 500, fontSize: '0.9rem' }}>
-                          ₹{item.amount.toFixed(2)}
-                        </TableCell>
-                        <TableCell align="center">
-                          <IconButton 
-                            size="small" 
-                            color="error" 
-                            disabled={items.length === 1}
-                            onClick={() => handleRemoveRow(idx)}
-                          >
-                            <Delete fontSize="small" />
-                          </IconButton>
-                        </TableCell>
+                        </Grid>
+
+                        {/* Amount summary footer */}
+                        <Grid item xs={12}>
+                          <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', pt: 1, borderTop: '1px dashed #cbd5e1' }}>
+                            <Typography variant="body2" sx={{ mr: 1, color: 'text.secondary' }}>
+                              Item Amount:
+                            </Typography>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'primary.main' }}>
+                              ₹ {item.amount.toFixed(2)}
+                            </Typography>
+                          </Box>
+                        </Grid>
+                      </Grid>
+                    </Paper>
+                  ))}
+                </Box>
+              ) : (
+                /* Desktop Table View */
+                <TableContainer component={Paper} sx={{ boxShadow: 'none', border: '1px solid #f1f5f9', maxWidth: '100%' }}>
+                  <Table size="small" sx={{ minWidth: isJobWork ? 980 : 760 }} aria-label="Invoice items">
+                    <TableHead sx={{ bgcolor: '#f8fafc' }}>
+                      <TableRow>
+                        {isJobWork && <TableCell sx={{ fontWeight: 600 }}>DC No.</TableCell>}
+                        {isJobWork && <TableCell sx={{ fontWeight: 600 }}>DC Date</TableCell>}
+                        <TableCell sx={{ minWidth: 160, fontWeight: 600 }}>{isJobWork ? 'Fabric / Work' : 'Product Name'}</TableCell>
+                        <TableCell sx={{ fontWeight: 600 }}>HSN / SAC</TableCell>
+                        {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Count</TableCell>}
+                        {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Dia</TableCell>}
+                        {isJobWork && <TableCell sx={{ fontWeight: 600 }}>GG</TableCell>}
+                        {isJobWork && <TableCell sx={{ fontWeight: 600 }}>LL</TableCell>}
+                        {isJobWork && <TableCell sx={{ fontWeight: 600 }}>Rolls</TableCell>}
+                        <TableCell sx={{ fontWeight: 600 }}>{isJobWork ? 'Weight' : 'Qty'}</TableCell>
+                        <TableCell sx={{ fontWeight: 600 }}>Rate</TableCell>
+                        {!isJobWork && <TableCell sx={{ fontWeight: 600 }}>GST %</TableCell>}
+                        <TableCell align="right" sx={{ fontWeight: 600 }}>Amount</TableCell>
+                        <TableCell align="center" sx={{ width: 50 }}></TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                    </TableHead>
+                    <TableBody>
+                      {items.map((item, idx) => (
+                        <TableRow key={idx}>
+                          {isJobWork && <TableCell><TextField size="small" value={item.dc_number} onChange={(e) => handleItemChange(idx, 'dc_number', e.target.value)} sx={{ width: 70 }} /></TableCell>}
+                          {isJobWork && <TableCell><TextField type="date" size="small" value={item.dc_date} onChange={(e) => handleItemChange(idx, 'dc_date', e.target.value)} sx={{ width: 125 }} /></TableCell>}
+                          <TableCell>
+                            <TextField
+                              select
+                              fullWidth
+                              size="small"
+                              value={item.product_id}
+                              onChange={(e) => handleItemChange(idx, 'product_id', e.target.value)}
+                            >
+                              {products.map(p => (
+                                <MenuItem key={p.id} value={p.id}>
+                                  {p.product_name} {p.color ? `(${p.color})` : ''}
+                                </MenuItem>
+                              ))}
+                            </TextField>
+                          </TableCell>
+                          <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                            {item.hsn || '-'}
+                          </TableCell>
+                          {isJobWork && <TableCell><TextField size="small" value={item.yarn_count} onChange={(e) => handleItemChange(idx, 'yarn_count', e.target.value)} sx={{ width: 75 }} /></TableCell>}
+                          {isJobWork && <TableCell><TextField size="small" value={item.dia} onChange={(e) => handleItemChange(idx, 'dia', e.target.value)} sx={{ width: 65 }} /></TableCell>}
+                          {isJobWork && <TableCell><TextField size="small" value={item.gauge} onChange={(e) => handleItemChange(idx, 'gauge', e.target.value)} sx={{ width: 65 }} /></TableCell>}
+                          {isJobWork && <TableCell><TextField size="small" value={item.loop_length} onChange={(e) => handleItemChange(idx, 'loop_length', e.target.value)} sx={{ width: 65 }} /></TableCell>}
+                          {isJobWork && <TableCell><TextField type="number" size="small" inputProps={{ min: '0', step: 'any' }} value={item.rolls} onChange={(e) => handleItemChange(idx, 'rolls', e.target.value)} sx={{ width: 65 }} /></TableCell>}
+                          <TableCell>
+                            <TextField
+                              type="number"
+                              size="small"
+                              inputProps={{ min: "0.1", step: "any" }}
+                              value={item.quantity}
+                              onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
+                              sx={{ width: 80 }}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <TextField
+                              type="number"
+                              size="small"
+                              inputProps={{ min: "0", step: "0.01" }}
+                              value={item.rate}
+                              onChange={(e) => handleItemChange(idx, 'rate', e.target.value)}
+                              sx={{ width: 100 }}
+                            />
+                          </TableCell>
+                          {!isJobWork && <TableCell sx={{ fontSize: '0.85rem' }}>{item.gst_percentage}%</TableCell>}
+                          <TableCell align="right" sx={{ fontWeight: 500, fontSize: '0.9rem' }}>
+                            ₹{item.amount.toFixed(2)}
+                          </TableCell>
+                          <TableCell align="center">
+                            <IconButton 
+                              size="small" 
+                              color="error" 
+                              disabled={items.length === 1}
+                              onClick={() => handleRemoveRow(idx)}
+                            >
+                              <Delete fontSize="small" />
+                            </IconButton>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
             </CardContent>
           </Card>
         </Grid>

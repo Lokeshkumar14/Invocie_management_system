@@ -3,17 +3,28 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
+from sqlalchemy import event
+
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./invoice.db")
 
-# If sqlite, use check_same_thread=False
+# If sqlite, use check_same_thread=False and 30s lock timeout for multi-user concurrency
 connect_args = {}
 if DATABASE_URL.startswith("sqlite"):
-    connect_args = {"check_same_thread": False}
+    connect_args = {"check_same_thread": False, "timeout": 30.0}
 
 engine = create_engine(
     DATABASE_URL,
     connect_args=connect_args
 )
+
+if DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA busy_timeout=10000")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -80,6 +91,24 @@ def add_missing_invoice_columns():
                 connection.execute(text("ALTER TABLE products ADD COLUMN yarn_count VARCHAR"))
             if "loop_length" not in existing_product_cols:
                 connection.execute(text("ALTER TABLE products ADD COLUMN loop_length VARCHAR"))
+
+    # --- quotations table: add `customer_name`, `customer_address`, `customer_gst` if missing ---
+    if "quotations" in inspector.get_table_names():
+        existing_quotation_cols = {col["name"] for col in inspector.get_columns("quotations")}
+        with engine.begin() as connection:
+            if "customer_name" not in existing_quotation_cols:
+                connection.execute(text("ALTER TABLE quotations ADD COLUMN customer_name VARCHAR"))
+            if "customer_address" not in existing_quotation_cols:
+                connection.execute(text("ALTER TABLE quotations ADD COLUMN customer_address TEXT"))
+            if "customer_gst" not in existing_quotation_cols:
+                connection.execute(text("ALTER TABLE quotations ADD COLUMN customer_gst VARCHAR"))
+
+    # --- quotation_items table: add `product_name` if missing ---
+    if "quotation_items" in inspector.get_table_names():
+        existing_qitem_cols = {col["name"] for col in inspector.get_columns("quotation_items")}
+        with engine.begin() as connection:
+            if "product_name" not in existing_qitem_cols:
+                connection.execute(text("ALTER TABLE quotation_items ADD COLUMN product_name VARCHAR"))
 
 def get_db():
     db = SessionLocal()

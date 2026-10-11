@@ -51,7 +51,20 @@ const Products = () => {
   // Toast notifications
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
 
-  const { register, handleSubmit, reset, setValue, control, formState: { errors } } = useForm();
+  const { register, handleSubmit, reset, setValue, control, formState: { errors } } = useForm({
+    defaultValues: {
+      product_name: '',
+      hsn: '998821',
+      description: '',
+      unit: 'Meters',
+      color: '',
+      gauge: '',
+      yarn_count: '',
+      loop_length: '',
+      gst_percentage: 5,
+      price: 0
+    }
+  });
 
   const fetchProducts = async (searchVal = '') => {
     setLoading(true);
@@ -76,22 +89,24 @@ const Products = () => {
 
   const handleOpenDialog = (product = null) => {
     setSelectedProduct(product);
-    reset({
-      product_name: '',
-      hsn: '998821',
-      description: '',
-      unit: 'Meters',
-      color: '',
-      gauge: '',
-      yarn_count: '',
-      loop_length: '',
-      gst_percentage: 5,
-      price: 0
-    });
-
     if (product) {
-      Object.keys(product).forEach(key => {
-        setValue(key, product[key]);
+      reset({
+        ...product,
+        hsn: (product.hsn && String(product.hsn).trim() !== '') ? product.hsn : '998821',
+        color: product.color || ''
+      });
+    } else {
+      reset({
+        product_name: '',
+        hsn: '998821',
+        description: '',
+        unit: 'Meters',
+        color: '',
+        gauge: '',
+        yarn_count: '',
+        loop_length: '',
+        gst_percentage: 5,
+        price: 0
       });
     }
     setDialogOpen(true);
@@ -107,6 +122,7 @@ const Products = () => {
       // Cast numbers to proper types
       const payload = {
         ...data,
+        hsn: (data.hsn && String(data.hsn).trim() !== '') ? String(data.hsn).trim() : '998821',
         price: parseFloat(data.price),
         gst_percentage: parseFloat(data.gst_percentage)
       };
@@ -294,13 +310,15 @@ const Products = () => {
               <Grid item xs={12} sm={6}>
                 <TextField
                   label="HSN / SAC Code"
+                  placeholder="998821"
+                  helperText="Default: 998821"
                   fullWidth
                   {...register('hsn')}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
                 <TextField
-                  label="Color / Shade"
+                  label="Colour / Shade"
                   fullWidth
                   placeholder="e.g. Royal Blue, Crimson"
                   {...register('color')}

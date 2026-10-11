@@ -295,3 +295,54 @@ def test_auto_invoice_number_after_deletion(client):
     assert inv2_num == "JWI-2026-0001"
 
 
+def test_quotation_crud_pdf_and_convert(client):
+    login_response = client.post("/api/auth/login", data={"username": "testadmin", "password": "admin123"})
+    headers = {"Authorization": f"Bearer {login_response.json()['access_token']}"}
+
+    # 1. Create Customer and Product
+    customer = client.post("/api/customers", json={"company_name": "Quotation Test Customer", "state": "Maharashtra"}, headers=headers).json()
+    product = client.post("/api/products", json={"product_name": "Circular Knitted Cotton", "gst_percentage": 5.0, "price": 120.0, "unit": "kg", "gauge": "24"}, headers=headers).json()
+
+    # 2. Create Quotation
+    quotation_payload = {
+        "quotation_date": "2026-10-01",
+        "valid_until": "2026-11-01",
+        "customer_id": customer["id"],
+        "job_work_description": "Knitting Job Work Rate Quotation",
+        "payment_terms": "Payment within 30 days\nPrices valid for 30 days",
+        "items": [
+            {
+                "product_id": product["id"],
+                "quantity": 100.0,
+                "rate": 120.0,
+                "dia": "30",
+                "gauge": "24"
+            }
+        ]
+    }
+    create_res = client.post("/api/quotations", json=quotation_payload, headers=headers)
+    assert create_res.status_code == 201
+    quote = create_res.json()
+    assert quote["quotation_number"].startswith("QT-2026-")
+    assert quote["subtotal"] == 12000.0
+    assert quote["grand_total"] == 12600.0
+    assert quote["status"] == "pending"
+
+    # 3. Download Quotation PDF (uses WeasyPrint/xhtml2pdf HTML rendering)
+    pdf_res = client.get(f"/api/quotations/{quote['id']}/pdf", headers=headers)
+    assert pdf_res.status_code == 200
+    assert pdf_res.headers["content-type"].startswith("application/pdf")
+    assert pdf_res.content.startswith(b"%PDF")
+
+    # 4. Update Quotation Status to 'approved' via PATCH
+    status_res = client.patch(f"/api/quotations/{quote['id']}/status", json={"status": "approved"}, headers=headers)
+    assert status_res.status_code == 200
+    assert status_res.json()["status"] == "approved"
+
+    # 5. Update Quotation Status to 'rejected' via PATCH
+    status_res2 = client.patch(f"/api/quotations/{quote['id']}/status", json={"status": "rejected"}, headers=headers)
+    assert status_res2.status_code == 200
+    assert status_res2.json()["status"] == "rejected"
+
+
+

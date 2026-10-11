@@ -31,13 +31,14 @@ class Customer(Base):
 
     # Relationships
     invoices = relationship("Invoice", back_populates="customer")
+    quotations = relationship("Quotation", back_populates="customer")
 
 class Product(Base):
     __tablename__ = "products"
 
     id = Column(Integer, primary_key=True, index=True)
     product_name = Column(String, nullable=False, index=True)
-    hsn = Column(String)
+    hsn = Column(String, default="998821")
     description = Column(Text)
     unit = Column(String)  # e.g., "Meters", "Pcs"
     color = Column(String)
@@ -129,4 +130,75 @@ class InvoiceSequence(Base):
     prefix = Column(String, nullable=False, index=True)
     year = Column(Integer, nullable=False, index=True)
     last_seq = Column(Integer, nullable=False, default=0)
+
+class Quotation(Base):
+    __tablename__ = "quotations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    quotation_number = Column(String, unique=True, index=True, nullable=False)
+    quotation_date = Column(Date, nullable=False)
+    valid_until = Column(Date, nullable=True)
+    customer_id = Column(Integer, ForeignKey("customers.id"), nullable=True)
+    customer_name = Column(String, nullable=True)
+    customer_address = Column(Text, nullable=True)
+    customer_gst = Column(String, nullable=True)
+    quotation_type = Column(String, nullable=False, default="tax_invoice")
+    
+    # Extra header fields
+    transport = Column(String)
+    sale_order = Column(String)
+    payment_terms = Column(String)
+    challan_number = Column(String)
+    job_work_reference = Column(String)
+    job_work_description = Column(Text)
+    
+    # Financial fields
+    subtotal = Column(Float, default=0.0)
+    cgst = Column(Float, default=0.0)
+    sgst = Column(Float, default=0.0)
+    igst = Column(Float, default=0.0)
+    round_off = Column(Float, default=0.0)
+    grand_total = Column(Float, default=0.0)
+    amount_words = Column(String)
+    remarks = Column(Text)
+    status = Column(String, default="pending") # pending, approved, rejected
+    converted_invoice_id = Column(Integer, ForeignKey("invoices.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    # Relationships
+    customer = relationship("Customer", back_populates="quotations")
+    items = relationship("QuotationItem", back_populates="quotation", cascade="all, delete-orphan")
+    converted_invoice = relationship("Invoice")
+
+class QuotationItem(Base):
+    __tablename__ = "quotation_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    quotation_id = Column(Integer, ForeignKey("quotations.id"), nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=True)
+    product_name = Column(String, nullable=True)
+    quantity = Column(Float, nullable=False)
+    rate = Column(Float, nullable=False)
+    dc_number = Column(String)
+    dc_date = Column(Date)
+    dia = Column(String)
+    rolls = Column(Float)
+    gauge = Column(String)
+    yarn_count = Column(String)
+    loop_length = Column(String)
+    gst = Column(Float, default=0.0)
+    amount = Column(Float, nullable=False)
+
+    # Relationships
+    quotation = relationship("Quotation", back_populates="items")
+    product = relationship("Product")
+
+class QuotationSequence(Base):
+    __tablename__ = "quotation_sequences"
+
+    id = Column(Integer, primary_key=True, index=True)
+    prefix = Column(String, nullable=False, index=True)
+    year = Column(Integer, nullable=False, index=True)
+    last_seq = Column(Integer, nullable=False, default=0)
+
 

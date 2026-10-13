@@ -288,11 +288,11 @@ def test_auto_invoice_number_after_deletion(client):
         "items": [{"product_id": product["id"], "quantity": 2, "rate": 50}]
     }, headers=headers).json()
 
-    # Assert sequence is reused after deletion (JWI-2026-0001 recreated as JWI-2026-0001)
+    # Assert sequence is NOT reused after deletion (JWI-2026-0001 deleted, next invoice is JWI-2026-0002)
     inv1_num = inv1["invoice_number"]
     inv2_num = inv2["invoice_number"]
     assert inv1_num == "JWI-2026-0001"
-    assert inv2_num == "JWI-2026-0001"
+    assert inv2_num == "JWI-2026-0002"
 
 
 def test_quotation_crud_pdf_and_convert(client):

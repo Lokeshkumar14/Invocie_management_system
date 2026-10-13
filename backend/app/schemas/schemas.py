@@ -368,3 +368,30 @@ class DashboardStats(BaseModel):
     unpaid_count: int = 0
     paid_amount: float = 0.0
     unpaid_amount: float = 0.0
+
+# GST Lookup Schemas
+class GSTCaptchaResponse(BaseModel):
+    session_id: str
+    captcha_image: str
+
+class GSTVerifyRequest(BaseModel):
+    session_id: str
+    gstin: str
+    captcha: str
+
+class GSTTaxpayerResponse(BaseModel):
+    gstin: str
+    company_name: str
+    trade_name: Optional[str] = ""
+    legal_name: Optional[str] = ""
+    contact_person: Optional[str] = ""
+    mobile: Optional[str] = ""
+    email: Optional[str] = ""
+    pan_number: Optional[str] = ""
+    address: Optional[str] = ""
+    city: Optional[str] = ""
+    state: Optional[str] = ""
+    pincode: Optional[str] = ""
+    status: Optional[str] = "Active"
+    taxpayer_type: Optional[str] = ""
+    constitution: Optional[str] = ""

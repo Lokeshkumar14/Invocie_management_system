@@ -6,8 +6,28 @@ from app.database.session import get_db
 from app.models import models
 from app.schemas import schemas
 from app.auth import security
+from app.utils.gst_service import fetch_gst_captcha, verify_and_fetch_taxpayer_details
 
 router = APIRouter(prefix="/customers", tags=["customers"])
+
+@router.get("/gst/captcha", response_model=schemas.GSTCaptchaResponse)
+def get_gst_captcha(current_user: models.User = Depends(security.get_current_user)):
+    """Fetch GST portal CAPTCHA purely in-memory as Base64 data URI (no PNG written to disk)."""
+    session_id, captcha_image = fetch_gst_captcha()
+    return schemas.GSTCaptchaResponse(session_id=session_id, captcha_image=captcha_image)
+
+@router.post("/gst/verify", response_model=schemas.GSTTaxpayerResponse)
+def verify_gstin(
+    payload: schemas.GSTVerifyRequest,
+    current_user: models.User = Depends(security.get_current_user)
+):
+    """Verify GSTIN and CAPTCHA, returning parsed customer details for form autofill."""
+    details = verify_and_fetch_taxpayer_details(
+        session_id=payload.session_id,
+        gstin=payload.gstin,
+        captcha=payload.captcha
+    )
+    return details
 
 @router.get("", response_model=List[schemas.CustomerResponse])
 def read_customers(

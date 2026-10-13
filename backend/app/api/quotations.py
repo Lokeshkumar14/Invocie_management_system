@@ -1,3 +1,4 @@
+import re
 from typing import List, Optional
 from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status, Query
@@ -20,23 +21,43 @@ def generate_next_quotation_number(db: Session, quotation_date: date) -> str:
     prefix = "QT"
     year = quotation_date.year
 
-    next_seq = 1
+    seq_record = db.query(models.QuotationSequence).filter(
+        models.QuotationSequence.prefix == prefix,
+        models.QuotationSequence.year == year
+    ).first()
+
+    existing_quotes = db.query(models.Quotation.quotation_number).all()
+    max_db_seq = 0
+    pattern = re.compile(rf"^{re.escape(prefix)}-{year}-(\d+)$", re.IGNORECASE)
+    for (q_num,) in existing_quotes:
+        if q_num:
+            match = pattern.match(q_num.strip())
+            if match:
+                try:
+                    num = int(match.group(1))
+                    if num > max_db_seq:
+                        max_db_seq = num
+                except ValueError:
+                    pass
+
+    current_last = seq_record.last_seq if seq_record else 0
+    next_seq = max(current_last, max_db_seq) + 1
+
     while True:
         candidate = f"{prefix}-{year}-{next_seq:04d}"
         existing = db.query(models.Quotation).filter(models.Quotation.quotation_number == candidate).first()
         if not existing:
-            seq_record = db.query(models.QuotationSequence).filter(
-                models.QuotationSequence.prefix == prefix,
-                models.QuotationSequence.year == year
-            ).first()
-            if seq_record:
-                seq_record.last_seq = next_seq
-            else:
-                seq_record = models.QuotationSequence(prefix=prefix, year=year, last_seq=next_seq)
-                db.add(seq_record)
-            db.commit()
-            return candidate
+            break
         next_seq += 1
+
+    if seq_record:
+        seq_record.last_seq = max(seq_record.last_seq, next_seq)
+    else:
+        seq_record = models.QuotationSequence(prefix=prefix, year=year, last_seq=next_seq)
+        db.add(seq_record)
+    db.commit()
+
+    return candidate
 
 @router.get("", response_model=List[schemas.QuotationResponse])
 def read_quotations(

@@ -24,7 +24,9 @@ import {
   Snackbar,
   Alert,
   CircularProgress,
-  MenuItem
+  MenuItem,
+  Chip,
+  Tooltip
 } from '@mui/material';
 import {
   Add,
@@ -32,7 +34,10 @@ import {
   Edit,
   Delete,
   History,
-  Close
+  Close,
+  Refresh,
+  Verified,
+  AutoAwesome
 } from '@mui/icons-material';
 import api from '../services/api';
 
@@ -51,7 +56,17 @@ const Customers = () => {
   // Toast notifications
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
 
-  const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm();
+  // GSTIN Live Lookup & CAPTCHA state (in-memory streamed, zero disk files)
+  const [gstinInput, setGstinInput] = useState('');
+  const [gstCaptchaSessionId, setGstCaptchaSessionId] = useState('');
+  const [gstCaptchaImage, setGstCaptchaImage] = useState('');
+  const [gstCaptchaInput, setGstCaptchaInput] = useState('');
+  const [gstCaptchaLoading, setGstCaptchaLoading] = useState(false);
+  const [gstVerifying, setGstVerifying] = useState(false);
+  const [gstVerifiedInfo, setGstVerifiedInfo] = useState(null);
+  const [gstError, setGstError] = useState('');
+
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm();
 
   const fetchCustomers = async (searchVal = '') => {
     setLoading(true);
@@ -74,6 +89,84 @@ const Customers = () => {
     setToast({ open: true, message, severity });
   };
 
+  // Fetch fresh CAPTCHA streamed directly into memory as a base64 Data URL
+  const handleFetchCaptcha = async () => {
+    setGstCaptchaLoading(true);
+    setGstError('');
+    try {
+      const response = await api.get('/customers/gst/captcha');
+      setGstCaptchaSessionId(response.data.session_id);
+      setGstCaptchaImage(response.data.captcha_image);
+      setGstCaptchaInput('');
+    } catch (err) {
+      console.error(err);
+      setGstError(err.response?.data?.detail || 'Failed to load CAPTCHA from GST portal.');
+    } finally {
+      setGstCaptchaLoading(false);
+    }
+  };
+
+  // Verify GSTIN and auto-populate form inputs
+  const handleVerifyGst = async () => {
+    const cleanedGstin = (gstinInput || '').trim().toUpperCase();
+    if (!cleanedGstin || cleanedGstin.length !== 15) {
+      setGstError('Please enter a valid 15-character GSTIN number.');
+      return;
+    }
+    if (!gstCaptchaSessionId || !gstCaptchaInput.trim()) {
+      setGstError('Please enter the CAPTCHA code shown in the image.');
+      return;
+    }
+
+    setGstVerifying(true);
+    setGstError('');
+    try {
+      const response = await api.post('/customers/gst/verify', {
+        session_id: gstCaptchaSessionId,
+        gstin: cleanedGstin,
+        captcha: gstCaptchaInput.trim()
+      });
+
+      const data = response.data;
+      setGstVerifiedInfo(data);
+
+      // Autofill all fields reliably into react-hook-form
+      setValue('company_name', data.company_name || '', { shouldValidate: true, shouldDirty: true });
+      setValue('gst_number', data.gstin || cleanedGstin, { shouldValidate: true, shouldDirty: true });
+      setValue('pan_number', data.pan_number || '', { shouldValidate: true, shouldDirty: true });
+      setValue('address', data.address || '', { shouldValidate: true, shouldDirty: true });
+      setValue('city', data.city || '', { shouldValidate: true, shouldDirty: true });
+      setValue('state', data.state || '', { shouldValidate: true, shouldDirty: true });
+      setValue('pincode', data.pincode || '', { shouldValidate: true, shouldDirty: true });
+
+      // Autofill contact person, mobile, email if available from GST metadata/address
+      if (data.contact_person) {
+        setValue('contact_person', data.contact_person, { shouldValidate: true, shouldDirty: true });
+      }
+      if (data.mobile) {
+        setValue('mobile', data.mobile, { shouldValidate: true, shouldDirty: true });
+      }
+      if (data.email) {
+        setValue('email', data.email, { shouldValidate: true, shouldDirty: true });
+      }
+
+      // Automatically mirror address into shipping address if not already entered
+      if (!watch('shipping_address') && data.address) {
+        setValue('shipping_address', data.address, { shouldValidate: true, shouldDirty: true });
+      }
+
+      showToast(`GSTIN verified! Loaded "${data.company_name || cleanedGstin}" into form.`, 'success');
+    } catch (err) {
+      console.error(err);
+      const msg = err.response?.data?.detail || 'GST verification failed. Please try again.';
+      setGstError(msg);
+      // Automatically refresh the CAPTCHA for instant retry
+      handleFetchCaptcha();
+    } finally {
+      setGstVerifying(false);
+    }
+  };
+
   const handleOpenDialog = (customer = null) => {
     setSelectedCustomer(customer);
     reset({
@@ -90,10 +183,20 @@ const Customers = () => {
       shipping_address: ''
     });
 
+    setGstinInput(customer?.gst_number || '');
+    setGstCaptchaSessionId('');
+    setGstCaptchaImage('');
+    setGstCaptchaInput('');
+    setGstVerifiedInfo(null);
+    setGstError('');
+
     if (customer) {
       Object.keys(customer).forEach(key => {
         setValue(key, customer[key]);
       });
+    } else {
+      // Proactively stream fresh CAPTCHA so it is ready immediately when adding customer
+      handleFetchCaptcha();
     }
     setDialogOpen(true);
   };
@@ -101,6 +204,11 @@ const Customers = () => {
   const handleCloseDialog = () => {
     setDialogOpen(false);
     setSelectedCustomer(null);
+    setGstCaptchaSessionId('');
+    setGstCaptchaImage('');
+    setGstCaptchaInput('');
+    setGstVerifiedInfo(null);
+    setGstError('');
   };
 
   const onSubmit = async (data) => {
@@ -273,6 +381,159 @@ const Customers = () => {
           {selectedCustomer ? 'Edit Customer Details' : 'Create New Customer'}
         </DialogTitle>
         <DialogContent dividers>
+          {/* Quick GSTIN Verification & Autofill Panel */}
+          <Paper
+            variant="outlined"
+            sx={{
+              p: 2,
+              mb: 3,
+              bgcolor: gstVerifiedInfo ? '#f0fdf4' : '#f8fafc',
+              borderRadius: 2,
+              borderColor: gstVerifiedInfo ? '#86efac' : '#cbd5e1',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <AutoAwesome sx={{ color: '#2563eb', fontSize: 20 }} />
+                <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#1e293b' }}>
+                  Auto-Fill from GST Portal
+                </Typography>
+              </Box>
+              {gstVerifiedInfo && (
+                <Chip
+                  icon={<Verified sx={{ fontSize: '1rem !important' }} />}
+                  label={`Verified: ${gstVerifiedInfo.status || 'Active'}`}
+                  color="success"
+                  size="small"
+                  sx={{ fontWeight: 600 }}
+                />
+              )}
+            </Box>
+
+            <Grid container spacing={1.5} alignItems="center">
+              <Grid item xs={12} sm={4}>
+                <TextField
+                  label="GSTIN Number"
+                  placeholder="e.g. 29AAAAA0000A1Z5"
+                  size="small"
+                  fullWidth
+                  value={gstinInput}
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase();
+                    setGstinInput(val);
+                    setValue('gst_number', val);
+                  }}
+                  inputProps={{
+                    maxLength: 15,
+                    style: { textTransform: 'uppercase', fontFamily: 'monospace', fontWeight: 600 }
+                  }}
+                />
+              </Grid>
+
+              <Grid item xs={12} sm={4}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  {gstCaptchaLoading ? (
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        height: 40,
+                        width: 140,
+                        bgcolor: '#e2e8f0',
+                        borderRadius: 1
+                      }}
+                    >
+                      <CircularProgress size={18} />
+                    </Box>
+                  ) : gstCaptchaImage ? (
+                    <Box
+                      component="img"
+                      src={gstCaptchaImage}
+                      alt="GST CAPTCHA"
+                      sx={{
+                        height: 40,
+                        maxWidth: 140,
+                        objectFit: 'contain',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: 1,
+                        bgcolor: '#ffffff',
+                        px: 0.5
+                      }}
+                    />
+                  ) : (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={handleFetchCaptcha}
+                      sx={{ height: 40, whiteSpace: 'nowrap' }}
+                    >
+                      Load Captcha
+                    </Button>
+                  )}
+
+                  {gstCaptchaImage && (
+                    <Tooltip title="Refresh CAPTCHA">
+                      <span>
+                        <IconButton
+                          size="small"
+                          onClick={handleFetchCaptcha}
+                          disabled={gstCaptchaLoading || gstVerifying}
+                        >
+                          <Refresh fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  )}
+                </Box>
+              </Grid>
+
+              <Grid item xs={7} sm={2.5}>
+                <TextField
+                  label="CAPTCHA"
+                  placeholder="Code"
+                  size="small"
+                  fullWidth
+                  disabled={!gstCaptchaImage || gstVerifying}
+                  value={gstCaptchaInput}
+                  onChange={(e) => setGstCaptchaInput(e.target.value)}
+                  inputProps={{ maxLength: 6, style: { fontWeight: 600, letterSpacing: 1.5 } }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleVerifyGst();
+                    }
+                  }}
+                />
+              </Grid>
+
+              <Grid item xs={5} sm={1.5}>
+                <Button
+                  variant="contained"
+                  fullWidth
+                  size="small"
+                  onClick={handleVerifyGst}
+                  disabled={gstVerifying || gstCaptchaLoading || !gstinInput || !gstCaptchaInput}
+                  sx={{
+                    height: 40,
+                    background: 'linear-gradient(45deg, #2563eb, #0d9488)',
+                    fontWeight: 600,
+                    textTransform: 'none'
+                  }}
+                >
+                  {gstVerifying ? <CircularProgress size={18} color="inherit" /> : 'Verify'}
+                </Button>
+              </Grid>
+            </Grid>
+
+            {gstError && (
+              <Alert severity="error" sx={{ mt: 1.5, py: 0.5 }} onClose={() => setGstError('')}>
+                {gstError}
+              </Alert>
+            )}
+          </Paper>
+
           <form id="customer-form" onSubmit={handleSubmit(onSubmit)}>
             <Grid container spacing={2}>
               <Grid item xs={12} sm={6}>
@@ -280,7 +541,9 @@ const Customers = () => {
                   label="Company Name"
                   fullWidth
                   required
-                  {...register('company_name', { required: 'Company name is required' })}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('company_name') || ''}
+                  onChange={(e) => setValue('company_name', e.target.value, { shouldValidate: true })}
                   error={!!errors.company_name}
                   helperText={errors.company_name?.message}
                 />
@@ -289,14 +552,18 @@ const Customers = () => {
                 <TextField
                   label="Contact Person"
                   fullWidth
-                  {...register('contact_person')}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('contact_person') || ''}
+                  onChange={(e) => setValue('contact_person', e.target.value)}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
                 <TextField
                   label="Mobile Number"
                   fullWidth
-                  {...register('mobile')}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('mobile') || ''}
+                  onChange={(e) => setValue('mobile', e.target.value)}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -304,7 +571,9 @@ const Customers = () => {
                   label="Email Address"
                   type="email"
                   fullWidth
-                  {...register('email')}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('email') || ''}
+                  onChange={(e) => setValue('email', e.target.value)}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -312,7 +581,13 @@ const Customers = () => {
                   label="GSTIN (GST Number)"
                   fullWidth
                   placeholder="e.g. 24AAAAA0000A1Z5"
-                  {...register('gst_number')}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('gst_number') || ''}
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase();
+                    setValue('gst_number', val);
+                    setGstinInput(val);
+                  }}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -320,7 +595,9 @@ const Customers = () => {
                   label="PAN Number"
                   fullWidth
                   placeholder="e.g. ABCDE1234F"
-                  {...register('pan_number')}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('pan_number') || ''}
+                  onChange={(e) => setValue('pan_number', e.target.value.toUpperCase())}
                 />
               </Grid>
               <Grid item xs={12} sm={8}>
@@ -328,22 +605,28 @@ const Customers = () => {
                   label="Billing Address"
                   fullWidth
                   multiline
-                  rows={2}
-                  {...register('address')}
+                  minRows={2}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('address') || ''}
+                  onChange={(e) => setValue('address', e.target.value)}
                 />
               </Grid>
               <Grid item xs={12} sm={4}>
                 <TextField
                   label="Pincode"
                   fullWidth
-                  {...register('pincode')}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('pincode') || ''}
+                  onChange={(e) => setValue('pincode', e.target.value)}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
                 <TextField
                   label="City"
                   fullWidth
-                  {...register('city')}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('city') || ''}
+                  onChange={(e) => setValue('city', e.target.value)}
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -352,8 +635,9 @@ const Customers = () => {
                   label="State"
                   fullWidth
                   required
-                  defaultValue=""
-                  {...register('state', { required: 'State is required for GST calculations' })}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('state') || ''}
+                  onChange={(e) => setValue('state', e.target.value, { shouldValidate: true })}
                   error={!!errors.state}
                   helperText={errors.state?.message || 'Must match your company state for CGST/SGST'}
                 >
@@ -376,8 +660,10 @@ const Customers = () => {
                   label="Shipping Address (If different from billing)"
                   fullWidth
                   multiline
-                  rows={2}
-                  {...register('shipping_address')}
+                  minRows={2}
+                  InputLabelProps={{ shrink: true }}
+                  value={watch('shipping_address') || ''}
+                  onChange={(e) => setValue('shipping_address', e.target.value)}
                 />
               </Grid>
             </Grid>

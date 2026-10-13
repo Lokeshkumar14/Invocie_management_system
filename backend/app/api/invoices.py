@@ -19,23 +19,53 @@ def generate_next_invoice_number(db: Session, invoice_type: str, invoice_date: d
     prefix = "JWI" if invoice_type == "job_work" else "INV"
     year = invoice_date.year
 
-    next_seq = 1
+    # 1. Fetch existing sequence tracking record
+    seq_record = db.query(models.InvoiceSequence).filter(
+        models.InvoiceSequence.prefix == prefix,
+        models.InvoiceSequence.year == year
+    ).first()
+
+    # 2. Check all existing invoices in the DB to find the highest sequence ever used
+    # Supports both standard JWI/INV prefixes and historical JW prefixes
+    existing_invoices = db.query(models.Invoice.invoice_number).filter(
+        models.Invoice.invoice_type == invoice_type
+    ).all()
+
+    max_db_seq = 0
+    pattern = re.compile(rf"^(?:{re.escape(prefix)}|JW)-{year}-(\d+)$", re.IGNORECASE)
+    for (inv_num,) in existing_invoices:
+        if inv_num:
+            match = pattern.match(inv_num.strip())
+            if match:
+                try:
+                    num = int(match.group(1))
+                    if num > max_db_seq:
+                        max_db_seq = num
+                except ValueError:
+                    pass
+
+    # 3. Next sequence must be strictly higher than both the sequence tracker and any existing invoice
+    # NEVER reuse or backfill deleted invoice numbers
+    current_last = seq_record.last_seq if seq_record else 0
+    next_seq = max(current_last, max_db_seq) + 1
+
+    # 4. Guarantee candidate is unique
     while True:
         candidate = f"{prefix}-{year}-{next_seq:04d}"
         existing = db.query(models.Invoice).filter(models.Invoice.invoice_number == candidate).first()
         if not existing:
-            seq_record = db.query(models.InvoiceSequence).filter(
-                models.InvoiceSequence.prefix == prefix,
-                models.InvoiceSequence.year == year
-            ).first()
-            if seq_record:
-                seq_record.last_seq = next_seq
-            else:
-                seq_record = models.InvoiceSequence(prefix=prefix, year=year, last_seq=next_seq)
-                db.add(seq_record)
-            db.commit()
-            return candidate
+            break
         next_seq += 1
+
+    # 5. Persist the updated sequence record so deletions never drop the counter
+    if seq_record:
+        seq_record.last_seq = max(seq_record.last_seq, next_seq)
+    else:
+        seq_record = models.InvoiceSequence(prefix=prefix, year=year, last_seq=next_seq)
+        db.add(seq_record)
+    db.commit()
+
+    return candidate
 
 def get_company_details(db: Session) -> models.CompanyDetails:
     # Get the first record of company details

@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
-from sqlalchemy import desc, text
+from sqlalchemy import desc, text, func, or_, cast, String
 from decimal import Decimal, ROUND_HALF_UP
 from app.database.session import get_db
 from app.models import models
@@ -91,11 +91,28 @@ def get_company_details(db: Session) -> models.CompanyDetails:
 
 @router.get("", response_model=List[schemas.InvoiceResponse])
 def read_invoices(
+    invoice_type: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(security.get_current_user)
 ):
-    # Retrieve all invoices, ordering by date and ID descending
-    return db.query(models.Invoice).order_by(desc(models.Invoice.invoice_date), desc(models.Invoice.id)).all()
+    query = db.query(models.Invoice)
+    if invoice_type:
+        query = query.filter(func.lower(models.Invoice.invoice_type) == invoice_type.lower())
+    if status:
+        query = query.filter(func.lower(models.Invoice.status) == status.lower())
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        query = query.join(models.Customer).filter(
+            or_(
+                models.Invoice.invoice_number.ilike(pattern),
+                models.Customer.company_name.ilike(pattern),
+                cast(models.Invoice.invoice_date, String).like(pattern),
+            )
+        )
+    # Retrieve invoices ordered by date and ID descending
+    return query.order_by(desc(models.Invoice.invoice_date), desc(models.Invoice.id)).all()
 
 @router.get("/{invoice_id}", response_model=schemas.InvoiceResponse)
 def read_invoice(
@@ -231,6 +248,16 @@ def create_invoice(
     db_invoice.round_off = round(round_off, 2)
     db_invoice.grand_total = grand_total
     db_invoice.amount_words = amount_words
+    inv_status = (db_invoice.status or "unpaid").lower()
+    if inv_status == "paid":
+        db_invoice.paid_amount = grand_total
+        db_invoice.balance_due = 0.0
+    elif inv_status == "cancelled":
+        db_invoice.paid_amount = 0.0
+        db_invoice.balance_due = 0.0
+    else:
+        db_invoice.paid_amount = 0.0
+        db_invoice.balance_due = grand_total
 
     db.commit()
     db.refresh(db_invoice)
@@ -352,6 +379,32 @@ def update_invoice(
         db_invoice.grand_total = grand_total
         db_invoice.amount_words = amount_words
 
+        # Keep payment balance in sync when invoice total changes
+        alloc_total = db.query(func.coalesce(func.sum(models.PaymentAllocation.allocated_amount), 0.0)).filter(
+            models.PaymentAllocation.invoice_id == db_invoice.id
+        ).scalar() or 0.0
+        inv_status = (db_invoice.status or "unpaid").lower()
+        if inv_status == "cancelled":
+            db_invoice.paid_amount = 0.0
+            db_invoice.balance_due = 0.0
+        elif alloc_total > 0.01:
+            paid = round(min(alloc_total, grand_total), 2)
+            bal = round(max(0.0, grand_total - paid), 2)
+            db_invoice.paid_amount = paid
+            db_invoice.balance_due = bal
+            if bal <= 0.01:
+                db_invoice.paid_amount = grand_total
+                db_invoice.balance_due = 0.0
+                db_invoice.status = "paid"
+            else:
+                db_invoice.status = "partially_paid"
+        elif inv_status == "paid":
+            db_invoice.paid_amount = grand_total
+            db_invoice.balance_due = 0.0
+        else:
+            db_invoice.paid_amount = 0.0
+            db_invoice.balance_due = grand_total
+
     db.commit()
     db.refresh(db_invoice)
     return db_invoice
@@ -383,10 +436,20 @@ def update_invoice_status(
         raise HTTPException(status_code=404, detail="Invoice not found")
     
     new_status = status_data.get("status", "").lower()
-    if new_status not in {"paid", "unpaid", "cancelled"}:
-        raise HTTPException(status_code=422, detail="Status must be paid, unpaid, or cancelled")
-    
+    if new_status not in {"paid", "partially_paid", "unpaid", "cancelled"}:
+        raise HTTPException(status_code=422, detail="Status must be paid, partially_paid, unpaid, or cancelled")
+
     invoice.status = new_status
+    grand_total = round(invoice.grand_total or 0.0, 2)
+    if new_status == "paid":
+        invoice.paid_amount = grand_total
+        invoice.balance_due = 0.0
+    elif new_status == "cancelled":
+        invoice.paid_amount = 0.0
+        invoice.balance_due = 0.0
+    elif new_status == "unpaid":
+        invoice.paid_amount = 0.0
+        invoice.balance_due = grand_total
     db.commit()
     db.refresh(invoice)
     return invoice

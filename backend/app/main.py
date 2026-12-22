@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.database.session import engine, Base, SessionLocal, add_missing_invoice_columns
 from app.models import models
 from app.auth import security
-from app.api import auth, customers, products, invoices, quotations, reports, settings
+from app.api import auth, customers, products, invoices, quotations, reports, settings, payments
 
 # Ensure database tables exist
 Base.metadata.create_all(bind=engine)
@@ -44,7 +44,7 @@ finally:
 
 app = FastAPI(
     title="Textile Invoice & Billing Management System API",
-    version="1.0.0"
+    version="1.1.0"
 )
 
 # CORS middleware supporting simultaneous multi-device local network and localhost access
@@ -64,6 +64,7 @@ app.include_router(invoices.router, prefix="/api")
 app.include_router(quotations.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
 app.include_router(settings.router, prefix="/api")
+app.include_router(payments.router, prefix="/api")
 
 @app.get("/")
 def read_root():

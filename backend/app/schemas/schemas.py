@@ -217,6 +217,8 @@ class InvoiceResponse(InvoiceBase):
     igst: float
     round_off: float
     grand_total: float
+    paid_amount: float = 0.0
+    balance_due: float = 0.0
     amount_words: str
     created_at: datetime
     customer: CustomerResponse
@@ -365,9 +367,146 @@ class DashboardStats(BaseModel):
     products_count: int
     gst_collected: float
     paid_count: int = 0
+    partial_count: int = 0
     unpaid_count: int = 0
     paid_amount: float = 0.0
+    partial_amount: float = 0.0
     unpaid_amount: float = 0.0
+    collected_amount: float = 0.0
+    pending_amount: float = 0.0
+
+
+# Payment Schemas
+class PaymentAllocationInput(BaseModel):
+    invoice_id: int
+    allocated_amount: float
+
+
+class PaymentAllocationResponse(BaseModel):
+    id: int
+    payment_id: int
+    invoice_id: int
+    allocated_amount: float
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[date] = None
+    invoice_grand_total: Optional[float] = None
+    invoice_status: Optional[str] = None
+    invoice_balance_due: Optional[float] = None
+
+    class Config:
+        from_attributes = True
+
+
+class PaymentCreate(BaseModel):
+    customer_id: int
+    amount: float = Field(..., ge=0)
+    tds_amount: float = Field(0.0, ge=0)
+    discount_amount: float = Field(0.0, ge=0)
+    payment_date: date
+    payment_mode: str = "upi"
+    reference_no: Optional[str] = None
+    notes: Optional[str] = None
+    auto_allocate: bool = True
+    allocations: Optional[List[PaymentAllocationInput]] = None
+
+
+class PaymentResponse(BaseModel):
+    id: int
+    receipt_number: str
+    customer_id: int
+    customer_name: Optional[str] = None
+    amount: float
+    tds_amount: float = 0.0
+    discount_amount: float = 0.0
+    total_settled: float = 0.0
+    unallocated_amount: float = 0.0
+    payment_date: date
+    payment_mode: str
+    reference_no: Optional[str] = None
+    notes: Optional[str] = None
+    created_at: datetime
+    allocations: List[PaymentAllocationResponse] = []
+
+    class Config:
+        from_attributes = True
+
+
+class AllocationPreviewRequest(BaseModel):
+    customer_id: int
+    amount: float = Field(..., ge=0)
+    tds_amount: float = Field(0.0, ge=0)
+    discount_amount: float = Field(0.0, ge=0)
+    auto_allocate: bool = True
+    allocations: Optional[List[PaymentAllocationInput]] = None
+
+
+class AllocationPreviewItem(BaseModel):
+    invoice_id: int
+    invoice_number: str
+    invoice_date: date
+    grand_total: float
+    already_paid: float
+    balance_before: float
+    allocate_amount: float
+    balance_after: float
+    status_before: str
+    status_after: str
+
+
+class AllocationPreviewResponse(BaseModel):
+    total_available: float
+    total_pending_before: float
+    total_allocated: float
+    remaining_pending: float
+    advance_credit: float
+    items: List[AllocationPreviewItem] = []
+
+
+class CustomerPaymentSummary(BaseModel):
+    customer_id: int
+    company_name: str
+    contact_person: Optional[str] = None
+    mobile: Optional[str] = None
+    email: Optional[str] = None
+    gst_number: Optional[str] = None
+    total_invoices: int = 0
+    paid_invoices: int = 0
+    partial_invoices: int = 0
+    unpaid_invoices: int = 0
+    total_billed: float = 0.0
+    total_paid: float = 0.0
+    pending_amount: float = 0.0
+    advance_credit: float = 0.0
+    last_payment_date: Optional[date] = None
+    oldest_unpaid_date: Optional[date] = None
+    days_outstanding: int = 0
+
+
+class PaymentStats(BaseModel):
+    total_billed: float = 0.0
+    total_collected: float = 0.0
+    total_pending: float = 0.0
+    total_advance_credit: float = 0.0
+    collected_today: float = 0.0
+    collected_this_month: float = 0.0
+    collection_rate: float = 0.0
+    active_customers_count: int = 0
+    pending_customers_count: int = 0
+    partial_customers_count: int = 0
+    settled_customers_count: int = 0
+    paid_invoices_count: int = 0
+    partial_invoices_count: int = 0
+    unpaid_invoices_count: int = 0
+    payments_count: int = 0
+    aging_0_30: float = 0.0
+    aging_31_60: float = 0.0
+    aging_60_plus: float = 0.0
+
+
+class CustomerPaymentDetailResponse(BaseModel):
+    summary: CustomerPaymentSummary
+    invoices: List[InvoiceResponse] = []
+    payments: List[PaymentResponse] = []
 
 # GST Lookup Schemas
 class GSTCaptchaResponse(BaseModel):

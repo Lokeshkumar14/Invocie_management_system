@@ -44,6 +44,8 @@ def add_missing_invoice_columns():
         "job_work_reference": "VARCHAR",
         "job_work_description": "TEXT",
         "round_off": "FLOAT DEFAULT 0.0",
+        "paid_amount": "FLOAT DEFAULT 0.0",
+        "balance_due": "FLOAT",
     }
     inspector = inspect(engine)
     if "invoices" not in inspector.get_table_names():
@@ -53,6 +55,25 @@ def add_missing_invoice_columns():
         for name, sql_type in expected_columns.items():
             if name not in existing_columns:
                 connection.execute(text(f"ALTER TABLE invoices ADD COLUMN {name} {sql_type}"))
+
+        # Backfill paid_amount / balance_due for existing invoices added before payments existed.
+        # Uses standard ANSI SQL so it works on both SQLite and PostgreSQL.
+        connection.execute(text(
+            "UPDATE invoices SET paid_amount = COALESCE(grand_total, 0.0), balance_due = 0.0 "
+            "WHERE lower(COALESCE(status, '')) = 'paid' AND (balance_due IS NULL OR COALESCE(paid_amount, 0.0) = 0.0)"
+        ))
+        connection.execute(text(
+            "UPDATE invoices SET paid_amount = 0.0, balance_due = 0.0 "
+            "WHERE lower(COALESCE(status, '')) = 'cancelled' AND balance_due IS NULL"
+        ))
+        connection.execute(text(
+            "UPDATE invoices SET paid_amount = COALESCE(paid_amount, 0.0), "
+            "balance_due = CASE "
+            "WHEN (COALESCE(grand_total, 0.0) - COALESCE(paid_amount, 0.0)) > 0.0 "
+            "THEN COALESCE(grand_total, 0.0) - COALESCE(paid_amount, 0.0) "
+            "ELSE 0.0 END "
+            "WHERE lower(COALESCE(status, '')) NOT IN ('paid', 'cancelled') AND balance_due IS NULL"
+        ))
 
     item_columns = {
         "dc_number": "VARCHAR",

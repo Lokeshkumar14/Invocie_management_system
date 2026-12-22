@@ -52,20 +52,34 @@ def get_dashboard_stats(
     ).scalar()
     gst_collected = gst_query or 0.0
     
-    # Paid / Unpaid breakdown
-    paid_count = db.query(models.Invoice).filter(models.Invoice.status == "paid").count()
-    unpaid_count = db.query(models.Invoice).filter(models.Invoice.status == "unpaid").count()
-    
-    paid_amount_query = db.query(func.sum(models.Invoice.grand_total)).filter(
-        models.Invoice.status == "paid"
-    ).scalar()
-    paid_amount = paid_amount_query or 0.0
-    
-    unpaid_amount_query = db.query(func.sum(models.Invoice.grand_total)).filter(
-        models.Invoice.status == "unpaid"
-    ).scalar()
-    unpaid_amount = unpaid_amount_query or 0.0
-    
+    # Paid / Partial / Unpaid breakdown (non-cancelled invoices)
+    non_cancelled = db.query(models.Invoice).filter(models.Invoice.status != "cancelled").all()
+    paid_count = 0
+    partial_count = 0
+    unpaid_count = 0
+    collected_amount = 0.0
+    pending_amount = 0.0
+    partial_amount = 0.0
+
+    for inv in non_cancelled:
+        st = (inv.status or "unpaid").lower()
+        gt = float(inv.grand_total or 0.0)
+        if st == "paid":
+            paid_count += 1
+            paid_val = gt if (inv.paid_amount is None or inv.paid_amount == 0.0) else min(float(inv.paid_amount), gt)
+            bal_val = 0.0
+        elif st == "partially_paid":
+            partial_count += 1
+            paid_val = float(inv.paid_amount or 0.0)
+            bal_val = max(0.0, gt - paid_val) if inv.balance_due is None else max(0.0, float(inv.balance_due))
+            partial_amount += bal_val
+        else:
+            unpaid_count += 1
+            paid_val = float(inv.paid_amount or 0.0)
+            bal_val = max(0.0, gt - paid_val) if inv.balance_due is None else max(0.0, float(inv.balance_due))
+        collected_amount += paid_val
+        pending_amount += bal_val
+
     return {
         "today_sales": round(today_sales, 2),
         "monthly_sales": round(monthly_sales, 2),
@@ -74,9 +88,13 @@ def get_dashboard_stats(
         "products_count": products_count,
         "gst_collected": round(gst_collected, 2),
         "paid_count": paid_count,
+        "partial_count": partial_count,
         "unpaid_count": unpaid_count,
-        "paid_amount": round(paid_amount, 2),
-        "unpaid_amount": round(unpaid_amount, 2)
+        "paid_amount": round(collected_amount, 2),
+        "partial_amount": round(partial_amount, 2),
+        "unpaid_amount": round(pending_amount, 2),
+        "collected_amount": round(collected_amount, 2),
+        "pending_amount": round(pending_amount, 2),
     }
 
 @router.get("/sales/trend", response_model=List[schemas.DailySales])

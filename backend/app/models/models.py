@@ -32,6 +32,7 @@ class Customer(Base):
     # Relationships
     invoices = relationship("Invoice", back_populates="customer")
     quotations = relationship("Quotation", back_populates="customer")
+    payments = relationship("Payment", back_populates="customer")
 
 class Product(Base):
     __tablename__ = "products"
@@ -92,14 +93,17 @@ class Invoice(Base):
     igst = Column(Float, default=0.0)
     round_off = Column(Float, default=0.0)
     grand_total = Column(Float, default=0.0)
+    paid_amount = Column(Float, default=0.0)
+    balance_due = Column(Float, default=0.0)
     amount_words = Column(String)
     remarks = Column(Text)
-    status = Column(String, default="unpaid") # paid, unpaid, cancelled
+    status = Column(String, default="unpaid") # paid, partially_paid, unpaid, cancelled
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     # Relationships
     customer = relationship("Customer", back_populates="invoices")
     items = relationship("InvoiceItem", back_populates="invoice", cascade="all, delete-orphan")
+    payment_allocations = relationship("PaymentAllocation", back_populates="invoice", cascade="all, delete-orphan")
 
 class InvoiceItem(Base):
     __tablename__ = "invoice_items"
@@ -195,6 +199,50 @@ class QuotationItem(Base):
 
 class QuotationSequence(Base):
     __tablename__ = "quotation_sequences"
+
+    id = Column(Integer, primary_key=True, index=True)
+    prefix = Column(String, nullable=False, index=True)
+    year = Column(Integer, nullable=False, index=True)
+    last_seq = Column(Integer, nullable=False, default=0)
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    receipt_number = Column(String, unique=True, index=True, nullable=False)
+    customer_id = Column(Integer, ForeignKey("customers.id"), nullable=False, index=True)
+    amount = Column(Float, nullable=False)
+    tds_amount = Column(Float, default=0.0)
+    discount_amount = Column(Float, default=0.0)
+    unallocated_amount = Column(Float, default=0.0)
+    payment_date = Column(Date, nullable=False, index=True)
+    payment_mode = Column(String, default="upi") # cash, upi, neft_rtgs, bank_transfer, cheque, other
+    reference_no = Column(String)
+    notes = Column(Text)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    # Relationships
+    customer = relationship("Customer", back_populates="payments")
+    allocations = relationship("PaymentAllocation", back_populates="payment", cascade="all, delete-orphan")
+
+
+class PaymentAllocation(Base):
+    __tablename__ = "payment_allocations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    payment_id = Column(Integer, ForeignKey("payments.id"), nullable=False, index=True)
+    invoice_id = Column(Integer, ForeignKey("invoices.id"), nullable=False, index=True)
+    allocated_amount = Column(Float, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    # Relationships
+    payment = relationship("Payment", back_populates="allocations")
+    invoice = relationship("Invoice", back_populates="payment_allocations")
+
+
+class PaymentSequence(Base):
+    __tablename__ = "payment_sequences"
 
     id = Column(Integer, primary_key=True, index=True)
     prefix = Column(String, nullable=False, index=True)
